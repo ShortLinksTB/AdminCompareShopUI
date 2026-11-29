@@ -8,8 +8,8 @@ export class CountriesApiError extends Error {
   constructor(message: string, readonly status: number) { super(message); this.name = 'CountriesApiError'; }
 }
 
-async function requestAt<T>(admin: AdminRequest, path: string, init?: RequestInit): Promise<T> {
-  const response = await admin(path, init);
+async function requestAt<T>(admin: AdminRequest, path: string, init?: RequestInit, options?: { redirectOnForbidden?: boolean }): Promise<T> {
+  const response = options ? await admin(path, init, options) : await admin(path, init);
   if (!response.ok) {
     let message = `Request failed (${response.status}).`;
     try {
@@ -36,7 +36,7 @@ async function request<T>(admin: AdminRequest, path: string, init?: RequestInit)
 }
 
 export async function getCountries(admin: AdminRequest, signal?: AbortSignal): Promise<Country[]> {
-  const result = await request<{ items: Country[] }>(admin, '', { signal });
+  const result = await requestAt<{ items: Country[] }>(admin, '/admin/countries', { signal }, { redirectOnForbidden: false });
   return result.items;
 }
 

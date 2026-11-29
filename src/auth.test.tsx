@@ -30,6 +30,7 @@ function StateProbe() {
     <button onClick={auth.retryPermissions}>Retry permissions</button>
     <button onClick={() => void auth.logout()}>Logout</button>
     <button onClick={() => void auth.requestAdmin('/admin/products')}>Request admin</button>
+    <button onClick={() => void auth.requestAdmin('/admin/countries', undefined, { redirectOnForbidden: false })}>Request optional countries lookup</button>
   </div>;
 }
 
@@ -235,6 +236,18 @@ describe('OIDC auth flow', () => {
     expect(requestedPaths).toContain('/admin/products');
     expect(keycloakMocks.clearToken).not.toHaveBeenCalled();
     expect(keycloakMocks.logout).not.toHaveBeenCalled();
+  });
+
+  it('keeps the current route when an optional read lookup returns 403', async () => {
+    vi.mocked(fetch).mockImplementation(async input => new URL(String(input)).pathname === '/admin/countries'
+      ? new Response('', { status: 403 })
+      : ok());
+    render(<MemoryRouter initialEntries={['/shops']}><AuthProvider><><StateProbe /><CurrentPath /></></AuthProvider></MemoryRouter>);
+    await waitFor(() => expect(screen.getByTestId('state')).toHaveTextContent('authenticated:ready:products.read'));
+    fireEvent.click(screen.getByRole('button', { name: 'Request optional countries lookup' }));
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/shops'));
+    expect(screen.queryByText('Bạn không có quyền truy cập')).not.toBeInTheDocument();
+    expect(keycloakMocks.clearToken).not.toHaveBeenCalled();
   });
 
   it('renders retry for permission failures and clears permission data when retried', () => {
