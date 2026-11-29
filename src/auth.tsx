@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { adminRequest } from './api-client';
 import { clearPostLogout, consumePostLogout, consumeReturnPath, markPostLogout, safeReturnPath, storeReturnPath } from './auth-utils';
 import { fetchPermissions } from './auth-service';
+import { appConfig } from './app-config';
 import { Button, Card } from './ui';
 import './auth-login.css';
 import './auth-forbidden.css';
@@ -29,9 +30,9 @@ export type AuthContextValue = {
 const callbackUrl = `${window.location.origin}/auth/callback`;
 const silentSsoErrors = new Set(['login_required', 'interaction_required', 'consent_required', 'account_selection_required']);
 const keycloak = new Keycloak({
-  url: import.meta.env.VITE_KEYCLOAK_URL || 'https://keycloak-shortlink-dev.giamha.online',
-  realm: import.meta.env.VITE_KEYCLOAK_REALM || 'shortlink',
-  clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID || 'compareshop-admin-ui',
+  url: appConfig.KEYCLOAK_URL,
+  realm: appConfig.KEYCLOAK_REALM,
+  clientId: appConfig.KEYCLOAK_CLIENT_ID,
 });
 let initialization: Promise<boolean> | undefined;
 let postLogoutMarkerChecked = false;

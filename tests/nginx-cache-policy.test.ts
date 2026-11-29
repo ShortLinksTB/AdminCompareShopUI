@@ -12,4 +12,8 @@ describe('static asset cache policy', () => {
   it('allows content-hashed assets to be cached immutably', () => {
     expect(nginxConfig).toMatch(/location \/assets\/\s*\{[^}]*expires 1y;[^}]*Cache-Control "public, immutable"/s);
   });
+
+  it('serves runtime config directly and never caches it', () => {
+    expect(nginxConfig).toMatch(/location = \/config\.js\s*\{[^}]*try_files \$uri =404;[^}]*Cache-Control "no-store, no-cache, must-revalidate"/s);
+  });
 });

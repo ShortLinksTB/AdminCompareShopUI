@@ -1,4 +1,5 @@
 import type { AdminRequest } from '../products/products-api';
+import { appConfig } from '../app-config';
 
 export interface AdminFile {
   id: string;
@@ -130,11 +131,10 @@ export async function bulkDeleteAdminFiles(request: AdminRequest, fileIds: strin
   return Array.isArray(payload.results) ? payload.results : [];
 }
 
-export function publicFileUrl(id: string, apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'https://api-compareshop-dev.giamha.online'): string {
+export function publicFileUrl(id: string, apiBaseUrl = appConfig.API_BASE_URL): string {
   return new URL(`/files/${encodeURIComponent(id)}`, apiBaseUrl).toString();
 }
 
 export function resolvePublicFileUrl(url: string): string {
-  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'https://api-compareshop-dev.giamha.online';
-  return new URL(url, apiBaseUrl).toString();
+  return new URL(url, appConfig.API_BASE_URL).toString();
 }
