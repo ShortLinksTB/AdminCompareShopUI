@@ -1,6 +1,7 @@
 import type Keycloak from 'keycloak-js';
+import { appConfig } from './app-config';
 
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || 'https://api-compareshop-dev.giamha.online').replace(/\/$/, '');
+const apiBaseUrl = appConfig.API_BASE_URL.replace(/\/$/, '');
 
 export async function adminRequest(
   keycloak: Keycloak,
