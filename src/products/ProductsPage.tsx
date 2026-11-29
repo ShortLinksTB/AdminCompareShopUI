@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { getCountries, type Country } from '../countries/countries-api';
 import { createAdminProduct, deleteAdminProduct, getAdminCategories, getAdminProductMatchings, getAdminProducts, productSlugFromName, unlinkAdminProductMatching, updateAdminProduct, type AdminCategory, type AdminProduct, type AdminProductMatching, type AdminRequest, type ProductInput } from './products-api';
 import { Button, Card, Checkbox, DataTable, EmptyState, ErrorState, Field, FilterChips, Lightbox, Loading, Modal, PageHeader, Pager, Pill, RowMenu, SearchField, Switch, TableFooter, Toast, Toolbar } from '../ui';
 import './products.css';
@@ -26,6 +27,12 @@ export function ProductsPage({ requestAdmin, permissions = [] }: { requestAdmin:
   const [catalogError, setCatalogError] = useState('');
   const [categories, setCategories] = useState<AdminCategory[]>([]);
   const [categoryError, setCategoryError] = useState('');
+  const [countries, setCountries] = useState<Country[]>([]);
+  const [countryId, setCountryId] = useState<number | null>(null);
+  const [countriesLoading, setCountriesLoading] = useState(true);
+  const [countriesError, setCountriesError] = useState('');
+  const [countriesReloadKey, setCountriesReloadKey] = useState(0);
+  const [categoriesLoading, setCategoriesLoading] = useState(false);
   const [categoryPickerOpen, setCategoryPickerOpen] = useState(false);
   const [activeCategoryId, setActiveCategoryId] = useState<number | null>(null);
   const categoryPickerTrigger = useRef<HTMLButtonElement>(null);
@@ -154,14 +161,39 @@ export function ProductsPage({ requestAdmin, permissions = [] }: { requestAdmin:
 
   useEffect(() => {
     const controller = new AbortController();
-    void getAdminCategories(requestAdmin, controller.signal).then(result => {
+    setCountriesLoading(true);
+    setCountriesError('');
+    void getCountries(requestAdmin, controller.signal).then(result => {
+      if (controller.signal.aborted) return;
+      setCountries(result);
+      setCountryId(current => current !== null && result.some(country => country.id === current && country.isActive)
+        ? current : result.find(country => country.isActive)?.id ?? null);
+    }).catch(reason => {
+      if (controller.signal.aborted) return;
+      setCountries([]); setCountryId(null);
+      setCountriesError(reason instanceof Error ? reason.message : 'Could not load countries.');
+    }).finally(() => { if (!controller.signal.aborted) setCountriesLoading(false); });
+    return () => controller.abort();
+  }, [requestAdmin, countriesReloadKey]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setCategories([]); setCategoryError('');
+    if (countryId === null || countriesError) { setCategoriesLoading(false); return () => controller.abort(); }
+    setCategoriesLoading(true);
+    void getAdminCategories(requestAdmin, countryId, controller.signal).then(result => {
       setCategories(result);
       setCategoryError('');
     }).catch(reason => {
       if (!controller.signal.aborted) setCategoryError(reason instanceof Error ? reason.message : 'Could not load categories.');
-    });
+    }).finally(() => { if (!controller.signal.aborted) setCategoriesLoading(false); });
     return () => controller.abort();
-  }, [requestAdmin]);
+  }, [requestAdmin, countryId, countriesError]);
+
+  useEffect(() => {
+    if (!editor || !editor.input.categoryId || categoriesLoading) return;
+    if (!categories.some(category => category.id === editor.input.categoryId)) updateInput('categoryId', 0);
+  }, [categories, categoriesLoading, editor?.input.categoryId]);
 
   const visibleItems = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
@@ -353,14 +385,15 @@ export function ProductsPage({ requestAdmin, permissions = [] }: { requestAdmin:
       {!loading && !error && !(status === 'missing-image' && catalogError) && <TableFooter start={displayedTotal ? (page - 1) * pageSize + 1 : 0} end={Math.min(page * pageSize, displayedTotal)} total={displayedTotal} center={<label className="products-page-size">Rows <select aria-label="Rows per page" value={pageSize} onChange={event => changePageSize(Number(event.target.value))}>{PAGE_SIZES.map(size => <option key={size} value={size}>{size}</option>)}</select> / page</label>}><Pager page={page} pages={Math.max(1, Math.ceil(displayedTotal / pageSize))} onChange={setPage} /></TableFooter>}
     </Card>
 
-    {editor && <Modal open title={editor.product ? 'Sửa sản phẩm' : 'Tạo sản phẩm mới'} onClose={() => { if (!saving) setEditor(null); }} actions={<><Button disabled={saving} onClick={() => setEditor(null)}>Huỷ</Button><Button tone="primary" type="submit" form="product-edit-form" disabled={saving}>{saving ? (editor.product ? 'Đang lưu…' : 'Đang tạo…') : (editor.product ? 'Lưu thay đổi' : 'Tạo sản phẩm')}</Button></>}>
+    {editor && <Modal open title={editor.product ? 'Sửa sản phẩm' : 'Tạo sản phẩm mới'} onClose={() => { if (!saving) setEditor(null); }} actions={<><Button disabled={saving} onClick={() => setEditor(null)}>Huỷ</Button><Button tone="primary" type="submit" form="product-edit-form" disabled={saving || (!editor.product && (countriesLoading || Boolean(countriesError) || countryId === null || categoriesLoading))}>{saving ? (editor.product ? 'Đang lưu…' : 'Đang tạo…') : (editor.product ? 'Lưu thay đổi' : 'Tạo sản phẩm')}</Button></>}>
       <form id="product-edit-form" onSubmit={event => void save(event)}>
       <div className="product-modal-body">
         {error && <p className="products-form-error" role="alert">{error}</p>}
         {editor.product && <Link className="product-images-modal-link" to={`/products/${editor.product.id}/images`}>▧ Quản lý hình ảnh sản phẩm →</Link>}
         <div className="product-image-field">{editor.input.imageUrl ? <button className="product-image-preview" type="button" aria-label="View product preview" onClick={() => setLightbox({ src: editor.input.imageUrl!, alt: editor.input.name })}><img key={editor.input.imageUrl} src={editor.input.imageUrl} alt="Product preview" /></button> : <div className="product-image-preview"><span>No image</span></div>}<Field label="Image URL" type="url" value={editor.input.imageUrl ?? ''} onChange={event => updateInput('imageUrl', event.target.value || null)} placeholder="https://..." /></div>
         <Field label="Tên sản phẩm" required value={editor.input.name} onChange={event => updateInput('name', event.target.value)} />
-        <div className="product-form-row"><Field label={editor.product ? 'Slug' : 'Slug (Không bắt buộc)'} required={!!editor.product} value={editor.input.slug} onChange={event => updateInput('slug', event.target.value)} /><div className="product-category-field"><span id="product-category-label">Category{!editor.product ? ' *' : ''}</span><div className={`product-category-picker${categoryPickerOpen ? ' open' : ''}`} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setCategoryPickerOpen(false); }}><button ref={categoryPickerTrigger} type="button" className="product-category-button" aria-labelledby="product-category-label product-category-value" aria-required={!editor.product || undefined} aria-invalid={!editor.input.categoryId || undefined} aria-haspopup="listbox" aria-expanded={categoryPickerOpen} aria-controls="product-category-options" onClick={() => categoryPickerOpen ? setCategoryPickerOpen(false) : openCategoryPicker()} onKeyDown={event => { if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); openCategoryPicker(event.key === 'ArrowUp'); } else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (!categoryPickerOpen) openCategoryPicker(); } }}><span id="product-category-value">{categoryNames.get(editor.input.categoryId) ?? 'Select category'}</span><span aria-hidden="true">▾</span></button>{categoryPickerOpen && <div ref={categoryPickerOptions} id="product-category-options" className="product-category-options" role="listbox" aria-label="Choose a Level 2 category">{categoryGroups.length === 0 ? <div className="product-category-empty" role="status">{categoryError ? 'Categories could not be loaded.' : 'No Level 2 categories available.'}</div> : categoryGroups.map(group => <div key={group.parentId} role="group" aria-label={group.name}><div className="product-category-group" aria-hidden="true">{group.name}</div>{group.items.map(category => <button key={category.id} type="button" role="option" data-category-id={category.id} tabIndex={activeCategoryId === category.id ? 0 : -1} aria-selected={editor.input.categoryId === category.id} className={`${editor.input.categoryId === category.id ? 'selected ' : ''}${activeCategoryId === category.id ? 'focused' : ''}`} onFocus={() => setActiveCategoryId(category.id)} onKeyDown={event => handleCategoryOptionKeyDown(event, category.id)} onClick={() => selectCategory(category.id)}>{category.name}<span aria-hidden="true">✓</span></button>)}</div>)}</div>}</div></div></div>
+        {!editor.product && <div className="product-country-field"><label htmlFor="product-country-select">Country</label><select id="product-country-select" value={countryId ?? ''} disabled={countriesLoading || Boolean(countriesError) || countries.filter(country => country.isActive).length === 0} onChange={event => { const next = Number(event.target.value); setCountryId(Number.isFinite(next) && next > 0 ? next : null); setCategories([]); setCategoryError(''); updateInput('categoryId', 0); }}><option value="" disabled>{countriesLoading ? 'Loading countries…' : 'Select a country'}</option>{countries.filter(country => country.isActive).map(country => <option key={country.id} value={country.id}>{country.code} · {country.name}</option>)}</select>{countriesError && <div className="products-country-warning" role="alert">Country choices are unavailable. Category selection and product creation are disabled. <Button size="sm" onClick={() => setCountriesReloadKey(value => value + 1)}>Retry countries</Button></div>}</div>}
+        <div className="product-form-row"><Field label={editor.product ? 'Slug' : 'Slug (Không bắt buộc)'} required={!!editor.product} value={editor.input.slug} onChange={event => updateInput('slug', event.target.value)} /><div className="product-category-field"><span id="product-category-label">Category{!editor.product ? ' *' : ''}</span><div className={`product-category-picker${categoryPickerOpen ? ' open' : ''}`} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setCategoryPickerOpen(false); }}><button ref={categoryPickerTrigger} type="button" className="product-category-button" disabled={countriesLoading || Boolean(countriesError) || countryId === null || categoriesLoading} aria-labelledby="product-category-label product-category-value" aria-required={!editor.product || undefined} aria-invalid={!editor.input.categoryId || undefined} aria-haspopup="listbox" aria-expanded={categoryPickerOpen} aria-controls="product-category-options" onClick={() => categoryPickerOpen ? setCategoryPickerOpen(false) : openCategoryPicker()} onKeyDown={event => { if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); openCategoryPicker(event.key === 'ArrowUp'); } else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (!categoryPickerOpen) openCategoryPicker(); } }}><span id="product-category-value">{categoryNames.get(editor.input.categoryId) ?? (categoriesLoading ? 'Loading categories…' : 'Select category')}</span><span aria-hidden="true">▾</span></button>{categoryPickerOpen && <div ref={categoryPickerOptions} id="product-category-options" className="product-category-options" role="listbox" aria-label="Choose a Level 2 category">{categoryGroups.length === 0 ? <div className="product-category-empty" role="status">{categoryError ? 'Categories could not be loaded.' : 'No Level 2 categories available.'}</div> : categoryGroups.map(group => <div key={group.parentId} role="group" aria-label={group.name}><div className="product-category-group" aria-hidden="true">{group.name}</div>{group.items.map(category => <button key={category.id} type="button" role="option" data-category-id={category.id} tabIndex={activeCategoryId === category.id ? 0 : -1} aria-selected={editor.input.categoryId === category.id} className={`${editor.input.categoryId === category.id ? 'selected ' : ''}${activeCategoryId === category.id ? 'focused' : ''}`} onFocus={() => setActiveCategoryId(category.id)} onKeyDown={event => handleCategoryOptionKeyDown(event, category.id)} onClick={() => selectCategory(category.id)}>{category.name}<span aria-hidden="true">✓</span></button>)}</div>)}</div>}</div></div></div>
         <Field label="Brand" value={editor.input.brand ?? ''} onChange={event => updateInput('brand', event.target.value || null)} placeholder="Không bắt buộc" />
         <label className="product-textarea-field">Mô tả<textarea value={editor.input.description ?? ''} onChange={event => updateInput('description', event.target.value || null)} placeholder="Không bắt buộc" /></label>
         <label className="product-active-toggle"><span>Trạng thái hoạt động</span><Switch label="Trạng thái hoạt động" checked={editor.input.isActive} onChange={checked => updateInput('isActive', checked)} /></label>
