@@ -12,7 +12,7 @@ describe('countries API', () => {
     const controller = new AbortController();
     admin.mockResolvedValueOnce(response({ items: [{ id: 1, code: 'VN', name: 'Vietnam', isActive: true }] }));
     await expect(getCountries(admin, controller.signal)).resolves.toEqual([{ id: 1, code: 'VN', name: 'Vietnam', isActive: true }]);
-    expect(admin).toHaveBeenCalledWith('/admin/countries', { signal: controller.signal });
+    expect(admin).toHaveBeenCalledWith('/admin/countries', { signal: controller.signal }, { redirectOnForbidden: false });
   });
 
   it('loads active countries from the central public country endpoint', async () => {
