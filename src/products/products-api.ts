@@ -95,8 +95,10 @@ export async function getAdminProducts(
   return response.json() as Promise<AdminProductPage>;
 }
 
-export async function getAdminCategories(requestAdmin: AdminRequest, signal?: AbortSignal): Promise<AdminCategory[]> {
-  const response = await requestAdmin('/admin/categories?page=1&pageSize=100', { signal });
+export async function getAdminCategories(requestAdmin: AdminRequest, countryId?: number, signal?: AbortSignal): Promise<AdminCategory[]> {
+  const params = new URLSearchParams({ page: '1', pageSize: '100' });
+  if (countryId !== undefined) params.set('countryId', String(countryId));
+  const response = await requestAdmin(`/admin/categories?${params}`, { signal });
   if (!response.ok) throw new ProductsApiError(`Could not load categories (request failed with status ${response.status}).`, response.status);
   const page = await response.json() as { items: AdminCategory[] };
   return page.items;

@@ -65,8 +65,8 @@ describe('product mutations and categories', () => {
 
   it('loads category labels from the existing category API', async () => {
     const requestAdmin = vi.fn().mockResolvedValue(Response.json({ items: [{ id: 7, name: 'Phones', slug: 'phones', isActive: true }] }));
-    await expect(getAdminCategories(requestAdmin)).resolves.toEqual([{ id: 7, name: 'Phones', slug: 'phones', isActive: true }]);
-    expect(requestAdmin).toHaveBeenCalledWith('/admin/categories?page=1&pageSize=100', { signal: undefined });
+    await expect(getAdminCategories(requestAdmin, 1)).resolves.toEqual([{ id: 7, name: 'Phones', slug: 'phones', isActive: true }]);
+    expect(requestAdmin).toHaveBeenCalledWith('/admin/categories?page=1&pageSize=100&countryId=1', { signal: undefined });
   });
 
   it('sends full replacement PUT data, including nullable ImageUrl', async () => {

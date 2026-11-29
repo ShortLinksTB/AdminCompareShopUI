@@ -32,6 +32,7 @@ function render(ui: ReactNode) {
 
 function requestFor(rows = [phone, inactive]): ReturnType<typeof vi.fn<AdminRequest>> {
   return vi.fn<AdminRequest>().mockImplementation(path => {
+    if (path === '/admin/countries') return Promise.resolve(Response.json({ items: [{ id: 1, code: 'US', name: 'United States', isActive: true }] }));
     if (path.startsWith('/admin/categories')) return Promise.resolve(Response.json({ items: categoryList, pageNumber: 1, pageSize: 100, totalItems: categoryList.length }));
     if (path.endsWith('/matchings')) return Promise.resolve(Response.json([]));
     const params = new URLSearchParams(path.split('?')[1]);
@@ -57,7 +58,8 @@ describe('ProductsPage', () => {
     let rows = [phone, inactive];
     const created: AdminProduct = { ...phone, id: 44, name: 'Điện thoại Đẹp', slug: 'dien-thoai-dep', categoryId: 7, brand: null, description: null, imageUrl: null };
     const requestAdmin = vi.fn<AdminRequest>().mockImplementation((path, init) => {
-      if (path === '/admin/categories?page=1&pageSize=100') return Promise.resolve(Response.json({ items: categoryList }));
+      if (path === '/admin/countries') return Promise.resolve(Response.json({ items: [{ id: 1, code: 'US', name: 'United States', isActive: true }] }));
+      if (path.startsWith('/admin/categories?')) return Promise.resolve(Response.json({ items: categoryList }));
       if (path === '/admin/products' && init?.method === 'POST') { rows = [created, ...rows]; return Promise.resolve(Response.json(created, { status: 201 })); }
       if (path.endsWith('/matchings')) return Promise.resolve(Response.json([]));
       const params = new URLSearchParams(path.split('?')[1]);
@@ -77,10 +79,52 @@ describe('ProductsPage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('scopes categories to the first active country and reloads them when country changes', async () => {
+    const user = userEvent.setup();
+    const requestAdmin = requestFor();
+    requestAdmin.mockImplementation(path => {
+      if (path === '/admin/countries') return Promise.resolve(Response.json({ items: [
+        { id: 2, code: 'CA', name: 'Canada', isActive: false },
+        { id: 3, code: 'GB', name: 'United Kingdom', isActive: true },
+        { id: 4, code: 'US', name: 'United States', isActive: true },
+      ] }));
+      if (path.includes('countryId=3')) return Promise.resolve(Response.json({ items: [{ id: 31, name: 'Phones GB', slug: 'phones-gb', isActive: true, parentCategoryId: 1006 }] }));
+      if (path.includes('countryId=4')) return Promise.resolve(Response.json({ items: [{ id: 41, name: 'Phones US', slug: 'phones-us', isActive: true, parentCategoryId: 1006 }] }));
+      if (path.startsWith('/admin/categories')) return Promise.resolve(Response.json({ items: [] }));
+      if (path.endsWith('/matchings')) return Promise.resolve(Response.json([]));
+      return Promise.resolve(pageResponse());
+    });
+    render(<ProductsPage requestAdmin={requestAdmin} permissions={['products.create']} />);
+    await user.click(await screen.findByRole('button', { name: '+ New product' }));
+    const dialog = screen.getByRole('dialog', { name: 'Tạo sản phẩm mới' });
+    const country = within(dialog).getByRole('combobox', { name: 'Country' });
+    expect(country).toHaveValue('3');
+    await user.click(within(dialog).getByRole('button', { name: /Category/ }));
+    await user.click(within(dialog).getByRole('option', { name: 'Phones GB' }));
+    await user.selectOptions(country, '4');
+    expect(within(dialog).getByRole('button', { name: /Select category/ })).toBeInTheDocument();
+    await waitFor(() => expect(requestAdmin).toHaveBeenCalledWith('/admin/categories?page=1&pageSize=100&countryId=4', expect.any(Object)));
+  });
+
+  it('keeps the product form on /products with a local countries permission warning', async () => {
+    const user = userEvent.setup();
+    const requestAdmin = requestFor();
+    requestAdmin.mockImplementation(path => path === '/admin/countries'
+      ? Promise.resolve(new Response('', { status: 403 }))
+      : path.endsWith('/matchings') ? Promise.resolve(Response.json([])) : Promise.resolve(pageResponse()));
+    render(<ProductsPage requestAdmin={requestAdmin} permissions={['products.create']} />);
+    await user.click(await screen.findByRole('button', { name: '+ New product' }));
+    const dialog = screen.getByRole('dialog', { name: 'Tạo sản phẩm mới' });
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Country choices are unavailable');
+    expect(within(dialog).getByRole('button', { name: /Category/ })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Tạo sản phẩm' })).toBeDisabled();
+  });
+
   it('requires name and category and displays server validation errors in the create dialog', async () => {
     const user = userEvent.setup();
     const requestAdmin = requestFor();
     requestAdmin.mockImplementation((path, init) => {
+      if (path === '/admin/countries') return Promise.resolve(Response.json({ items: [{ id: 1, code: 'US', name: 'United States', isActive: true }] }));
       if (path.startsWith('/admin/categories')) return Promise.resolve(Response.json({ items: categoryList }));
       if (path === '/admin/products' && init?.method === 'POST') return Promise.resolve(Response.json({ detail: 'Slug already exists.' }, { status: 409 }));
       if (path.endsWith('/matchings')) return Promise.resolve(Response.json([]));
@@ -128,12 +172,12 @@ describe('ProductsPage', () => {
     render(<ProductsPage requestAdmin={requestAdmin} permissions={['products.read']} />);
 
     expect(await screen.findByText('Phone A')).toBeInTheDocument();
-    expect(screen.getByText('Phones')).toBeInTheDocument();
-    expect(screen.getByText('Audio')).toBeInTheDocument();
+    expect(await screen.findByText('Phones')).toBeInTheDocument();
+    expect(await screen.findByText('Audio')).toBeInTheDocument();
     expect(screen.getByText('phone-a')).toBeInTheDocument();
     expect(screen.queryByText(/ID 42/)).not.toBeInTheDocument();
     expect(requestAdmin).toHaveBeenCalledWith('/admin/products?page=1&pageSize=10', expect.objectContaining({ signal: expect.any(AbortSignal) }));
-    expect(requestAdmin).toHaveBeenCalledWith('/admin/categories?page=1&pageSize=100', expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    expect(requestAdmin).toHaveBeenCalledWith('/admin/categories?page=1&pageSize=100&countryId=1', expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(document.querySelector('.studio-table-footer')).toHaveTextContent('Hiển thị 1–2 trong 2');
     expect(screen.getByRole('button', { name: 'All 2' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Visible 1' })).toBeInTheDocument();
@@ -143,9 +187,11 @@ describe('ProductsPage', () => {
 
   it('keeps the loading state until the API resolves and shows an empty state', async () => {
     let resolveProducts!: (response: Response) => void;
-    const requestAdmin = vi.fn<AdminRequest>().mockImplementation(path => path.startsWith('/admin/categories')
-      ? Promise.resolve(Response.json({ items: categoryList }))
-      : new Promise(resolve => { resolveProducts = resolve; }));
+    const requestAdmin = vi.fn<AdminRequest>().mockImplementation(path => path === '/admin/countries'
+      ? Promise.resolve(Response.json({ items: [{ id: 1, code: 'US', name: 'United States', isActive: true }] }))
+      : path.startsWith('/admin/categories')
+        ? Promise.resolve(Response.json({ items: categoryList }))
+        : new Promise(resolve => { resolveProducts = resolve; }));
     render(<ProductsPage requestAdmin={requestAdmin} />);
     expect(screen.getByRole('status', { name: 'Loading products' })).toBeInTheDocument();
     resolveProducts(pageResponse([], 1, 10, 0));
@@ -249,6 +295,7 @@ describe('ProductsPage', () => {
   it('opens the permission-gated edit form and sends current ImageUrl in the full replacement PUT', async () => {
     const requestAdmin = requestFor();
     requestAdmin.mockImplementation(path => {
+      if (path === '/admin/countries') return Promise.resolve(Response.json({ items: [{ id: 1, code: 'US', name: 'United States', isActive: true }] }));
       if (path.startsWith('/admin/categories')) return Promise.resolve(Response.json({ items: categoryList }));
       if (path === '/admin/products?page=1&pageSize=10') return Promise.resolve(pageResponse([phone]));
       return Promise.resolve(new Response(null, { status: 204 }));
@@ -325,6 +372,7 @@ describe('ProductsPage', () => {
     const user = userEvent.setup();
     const requestAdmin = requestFor([phone]);
     requestAdmin.mockImplementation(path => {
+      if (path === '/admin/countries') return Promise.resolve(Response.json({ items: [{ id: 1, code: 'US', name: 'United States', isActive: true }] }));
       if (path.startsWith('/admin/categories')) return Promise.resolve(Response.json({ items: categoryList }));
       if (path === '/admin/products?page=1&pageSize=10') return Promise.resolve(pageResponse([phone]));
       return Promise.resolve(new Response(null, { status: 204 }));
