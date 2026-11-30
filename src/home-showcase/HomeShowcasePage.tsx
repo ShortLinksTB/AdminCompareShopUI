@@ -262,7 +262,7 @@ export function HomeShowcasePage({ requestAdmin, permissions }: { requestAdmin: 
     const featured = selectedFeatured.length ? selectedFeatured : fallbacks.featured;
     const computers = selectedComputers.length ? selectedComputers : fallbacks.interestedComputers;
     return <div className={`showcase-site showcase-site--${size}`}>
-      <div className="showcase-site__nav"><b>G</b><strong>GiaTot</strong>{size === 'desktop' && <span>Danh mục　·　Sản phẩm nổi bật　·　Blog</span>}</div>
+      <div className="showcase-site__nav"><b>S</b><strong>SoGia</strong>{size === 'desktop' && <span>Danh mục　·　Sản phẩm nổi bật　·　Blog</span>}</div>
       <div className="showcase-site__hero"><div><small>MUA THÔNG MINH HƠN</small><h3>So sánh giá thông minh,<br /><em>tiết kiệm hơn mỗi ngày.</em></h3><div className="showcase-site__search">Tìm sản phẩm, thương hiệu…</div></div>
         <div className="showcase-site__hero-card"><h4>🔥 Sản phẩm nổi bật</h4>{featured.slice(0, 3).map(product => <PreviewProduct key={product.id} product={product} compact />)}{featured.length === 0 && <p>Chưa có sản phẩm nổi bật</p>}</div>
       </div>

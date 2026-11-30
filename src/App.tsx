@@ -141,8 +141,8 @@ function Shell() {
   return <div className={`admin-shell studio-shell${dark ? ' dark' : ''}${location.pathname === '/products' ? ' products-route' : ''}`} data-theme={dark ? 'dark' : 'light'}>
     <aside id="admin-navigation" className={`admin-sidebar${mobileNavOpen ? ' mobile-nav-open' : ''}`} role={mobileNavOpen ? 'dialog' : undefined} aria-modal={mobileNavOpen || undefined} aria-label={mobileNavOpen ? 'Application navigation' : undefined}>
       <div className="admin-brand">
-        <span className="admin-brand-mark">G</span>
-        <span>GiaTot<small>Admin console</small></span>
+        <span className="admin-brand-mark">S</span>
+        <span>SoGia<small>Admin console</small></span>
         <button ref={mobileNavCloseRef} className="mobile-nav-close" aria-label="Close navigation" onClick={() => { setMobileNavOpen(false); mobileNavToggleRef.current?.focus(); }}>×</button>
       </div>
       <nav aria-label="Application navigation" className="studio-nav">
@@ -158,9 +158,9 @@ function Shell() {
       <header className="admin-header">
         <div className="mobile-brand">
           <button ref={mobileNavToggleRef} className="mobile-nav-toggle" aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'} aria-controls="admin-navigation" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(value => !value)}>☰</button>
-          <span className="admin-brand-mark">G</span> GiaTot Admin
+          <span className="admin-brand-mark">S</span> SoGia Admin
         </div>
-        {location.pathname !== '/affiliate-platforms' && <div className="admin-breadcrumb">GiaTot Admin <span>/</span> {breadcrumbLabel(location.pathname)}</div>}
+        {location.pathname !== '/affiliate-platforms' && <div className="admin-breadcrumb">SoGia Admin <span>/</span> {breadcrumbLabel(location.pathname)}</div>}
         <div className="admin-header-actions">
           <div className="mobile-theme-controls" role="group" aria-label="Color theme"><button type="button" aria-pressed={!dark} onClick={() => changeTheme(false)}>Light</button><button type="button" aria-pressed={dark} onClick={() => changeTheme(true)}>Dark</button></div>
           <HelpGuide pathname={location.pathname} />
