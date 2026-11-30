@@ -43,6 +43,15 @@ function renderApp(initialEntry = '/') {
   return render(<MemoryRouter initialEntries={[initialEntry]}><App /></MemoryRouter>);
 }
 
+it('renders SoGia throughout the Admin brand shell without the former brand in the DOM', () => {
+  renderApp('/');
+
+  expect(document.querySelector('.admin-brand')).toHaveTextContent('SoGiaAdmin console');
+  expect(document.querySelector('.mobile-brand')).toHaveTextContent('SoGia Admin');
+  expect(document.querySelector('.admin-breadcrumb')).toHaveTextContent('SoGia Admin');
+  expect(document.body.textContent).not.toContain('GiaTot');
+});
+
 describe('Countries route', () => {
   it('shows Countries in navigation and renders the page for countries.read', async () => {
     auth.permissions = ['countries.read'];
