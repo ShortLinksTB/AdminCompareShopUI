@@ -158,7 +158,7 @@ export function DataSourcesPage({ requestAdmin, permissions = [] }: { requestAdm
   }
 
   return <div className="data-sources-page">
-    <PageHeader eyebrow="AFFILIATE & DATA" title="Data Sources" description="Các nguồn website mà worker đồng bộ catalog cho GiaTot: chu kỳ chạy, trạng thái và lần chạy gần nhất."
+    <PageHeader eyebrow="AFFILIATE & DATA" title="Data Sources" description="Các nguồn website mà worker đồng bộ catalog cho SoGia: chu kỳ chạy, trạng thái và lần chạy gần nhất."
       actions={<Button type="button" disabled title="Supported sources are fixed by the system; adding a source is not available.">+ Add source</Button>} />
     {notice && <div className="data-source-notice" role="status">{notice}</div>}
     {jobsError && !loadError && <div className="data-source-jobs-error" role="status">Latest job details are unavailable: {jobsError}</div>}

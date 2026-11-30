@@ -43,6 +43,15 @@ function renderApp(initialEntry = '/') {
   return render(<MemoryRouter initialEntries={[initialEntry]}><App /></MemoryRouter>);
 }
 
+it('renders SoGia throughout the Admin brand shell without the former brand in the DOM', () => {
+  renderApp('/');
+
+  expect(document.querySelector('.admin-brand')).toHaveTextContent('SoGiaAdmin console');
+  expect(document.querySelector('.mobile-brand')).toHaveTextContent('SoGia Admin');
+  expect(document.querySelector('.admin-breadcrumb')).toHaveTextContent('SoGia Admin');
+  expect(document.body.textContent).not.toContain('GiaTot');
+});
+
 describe('Countries route', () => {
   it('shows Countries in navigation and renders the page for countries.read', async () => {
     auth.permissions = ['countries.read'];
@@ -160,7 +169,7 @@ describe('mobile application navigation', () => {
     renderApp('/studio-components');
     expect(screen.getByRole('heading', { name: 'Studio components' })).toBeInTheDocument();
     expect(screen.getByText(/Component reference/)).toBeInTheDocument();
-    expect(document.querySelector('.admin-breadcrumb')).toHaveTextContent('GiaTot Admin / Studio components');
+    expect(document.querySelector('.admin-breadcrumb')).toHaveTextContent('SoGia Admin / Studio components');
   });
 
   it('renders Settings on its existing /settings route', () => {
@@ -169,7 +178,7 @@ describe('mobile application navigation', () => {
 
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'General' })).toBeInTheDocument();
-    expect(document.querySelector('.admin-breadcrumb')).toHaveTextContent('GiaTot Admin / Settings');
+    expect(document.querySelector('.admin-breadcrumb')).toHaveTextContent('SoGia Admin / Settings');
     expect(auth.requestAdmin).not.toHaveBeenCalled();
   });
 
@@ -179,7 +188,7 @@ describe('mobile application navigation', () => {
     renderApp('/files');
 
     expect(screen.getByRole('heading', { name: 'Files' })).toBeInTheDocument();
-    expect(document.querySelector('.admin-breadcrumb')).toHaveTextContent('GiaTot Admin / Files');
+    expect(document.querySelector('.admin-breadcrumb')).toHaveTextContent('SoGia Admin / Files');
     expect(await screen.findByText(/No files found/)).toBeInTheDocument();
     expect(auth.requestAdmin).toHaveBeenCalledWith('/admin/files?page=1&pageSize=10', expect.objectContaining({ signal: expect.any(AbortSignal) }));
   });
@@ -197,7 +206,7 @@ describe('mobile application navigation', () => {
     auth.permissions = ['products.read'];
     renderApp('/products/42');
 
-    expect(document.querySelector('.admin-breadcrumb')).toHaveTextContent('GiaTot Admin / Products / Product details');
+    expect(document.querySelector('.admin-breadcrumb')).toHaveTextContent('SoGia Admin / Products / Product details');
   });
 
   it('denies the /files route without files.read and makes no Files API request', () => {
@@ -223,7 +232,7 @@ describe('mobile application navigation', () => {
     renderApp('/analytics');
 
     expect(screen.getByRole('heading', { name: 'Analytics & Revenue' })).toBeInTheDocument();
-    expect(document.querySelector('.admin-breadcrumb')).toHaveTextContent('GiaTot Admin / Analytics');
+    expect(document.querySelector('.admin-breadcrumb')).toHaveTextContent('SoGia Admin / Analytics');
     expect(auth.requestAdmin).not.toHaveBeenCalled();
   });
 
@@ -233,7 +242,7 @@ describe('mobile application navigation', () => {
     renderApp('/countries');
 
     expect(screen.getByRole('heading', { name: 'Countries' })).toBeInTheDocument();
-    expect(document.querySelector('.admin-breadcrumb')).toHaveTextContent('GiaTot Admin / Countries');
+    expect(document.querySelector('.admin-breadcrumb')).toHaveTextContent('SoGia Admin / Countries');
     expect(await screen.findByText('No countries yet')).toBeInTheDocument();
   });
 
@@ -282,7 +291,7 @@ describe('mobile application navigation', () => {
     renderApp('/home-showcase');
 
     expect(await screen.findByRole('heading', { name: 'Trang chủ' })).toBeInTheDocument();
-    expect(document.querySelector('.admin-breadcrumb')).toHaveTextContent('GiaTot Admin / Trang chủ');
+    expect(document.querySelector('.admin-breadcrumb')).toHaveTextContent('SoGia Admin / Trang chủ');
     expect(screen.getByRole('link', { name: /Trang chủ/ })).toHaveAttribute('href', '/home-showcase');
     expect(auth.requestAdmin).toHaveBeenCalledWith('/admin/home-showcase', expect.objectContaining({ signal: expect.any(AbortSignal) }));
   });
