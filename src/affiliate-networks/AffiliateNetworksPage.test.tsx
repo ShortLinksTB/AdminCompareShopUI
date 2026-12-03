@@ -14,7 +14,7 @@ function mount(requestAdmin: AdminRequest, path = '/affiliate-networks') {
 describe('AffiliateNetworksPage', () => {
   it('filters networks by name and status and paginates the table', async () => {
     const rows = [network, { ...network, code: 'future', name: 'Future Network', integrated: false }, ...Array.from({ length: 10 }, (_, index) => ({ ...network, code: `other-${index}`, name: `Other ${index}` }))];
-    const requestAdmin: AdminRequest = vi.fn().mockResolvedValue(Response.json(rows));
+    const requestAdmin: AdminRequest = vi.fn().mockResolvedValue(Response.json({ items: rows }));
     mount(requestAdmin);
     expect(await screen.findByText('AccessTrade')).toBeTruthy();
     expect(screen.queryByText('Other 9')).toBeNull();

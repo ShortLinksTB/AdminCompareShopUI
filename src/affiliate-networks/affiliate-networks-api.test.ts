@@ -5,7 +5,7 @@ import { createAffiliateLinks, downloadAffiliateLinksCsv, getAffiliateLinks, get
 describe('affiliate networks API', () => {
   it('loads networks, approved campaigns and paged history using encoded codes and query filters', async () => {
     const admin: AdminRequest = vi.fn()
-      .mockResolvedValueOnce(Response.json([{ code: 'access trade', name: 'AccessTrade', isEnabled: true, integrated: true }]))
+      .mockResolvedValueOnce(Response.json({ items: [{ code: 'access trade', name: 'AccessTrade', isEnabled: true, integrated: true }] }))
       .mockResolvedValueOnce(Response.json({ items: [{ id: 'c1', name: 'Campaign A' }] }))
       .mockResolvedValueOnce(Response.json({ items: [], page: 2, pageSize: 10, totalItems: 14 }));
     await expect(getAffiliateNetworks(admin)).resolves.toHaveLength(1);
@@ -15,6 +15,11 @@ describe('affiliate networks API', () => {
     expect(admin).toHaveBeenNthCalledWith(2, '/admin/affiliate-networks/access%20trade/campaigns?approval=approved', { signal: undefined });
     expect(String(vi.mocked(admin).mock.calls[2][0])).toContain('campaignId=c1');
     expect(String(vi.mocked(admin).mock.calls[2][0])).toContain('page=2');
+  });
+
+  it('supports the legacy array response for networks', async () => {
+    const admin: AdminRequest = vi.fn().mockResolvedValue(Response.json([{ code: 'at', name: 'AccessTrade', isEnabled: true, integrated: true }]));
+    await expect(getAffiliateNetworks(admin)).resolves.toMatchObject([{ code: 'at' }]);
   });
 
   it('posts link form fields and maps rate-limit errors to an actionable message', async () => {
