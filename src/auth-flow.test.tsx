@@ -103,6 +103,64 @@ describe('application OIDC browser return flow', () => {
     expect(keycloakMocks.clearToken).not.toHaveBeenCalled();
   });
 
+  it('stops after one silent SSO callback retry and offers login and logout actions', async () => {
+    keycloakMocks.init.mockReset().mockResolvedValue(false);
+    keycloakMocks.login.mockImplementation(async () => undefined);
+    setBrowserPath('/auth/callback?error=login_required');
+    const firstCallback = renderBrowserApp();
+
+    await waitFor(() => expect(screen.getByTestId('current-route')).toHaveTextContent('/login?returnTo=%2F'));
+    expect(window.sessionStorage.getItem('compareshop-auth-callback-retried')).toBe('1');
+    firstCallback.unmount();
+
+    setBrowserPath('/auth/callback?error=login_required');
+    renderBrowserApp();
+    expect(await screen.findByRole('heading', { name: 'Không thể hoàn tất đăng nhập' })).toBeInTheDocument();
+    expect(screen.getByText(/Keycloak không thể hoàn tất phiên đăng nhập \(login_required\)/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Đăng nhập lại' })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument();
+    expect(keycloakMocks.login).toHaveBeenCalledOnce();
+
+    cleanup();
+    window.sessionStorage.clear();
+    keycloakMocks.login.mockClear();
+    setBrowserPath('/auth/callback?error=login_required');
+    renderBrowserApp();
+    await waitFor(() => expect(screen.getByTestId('current-route')).toHaveTextContent('/login?returnTo=%2F'));
+    expect(window.sessionStorage.getItem('compareshop-auth-callback-retried')).toBe('1');
+    expect(keycloakMocks.login).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a successful callback authenticated, loads empty permissions, and shows an access notice without relogin', async () => {
+    keycloakMocks.init.mockReset().mockResolvedValue(true);
+    setBrowserPath('/auth/callback#state=valid-state&code=valid-code');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ permissions: [] })));
+
+    renderBrowserApp();
+
+    expect(await screen.findByRole('heading', { name: 'Chưa được cấp quyền truy cập' })).toBeInTheDocument();
+    expect(screen.getByTestId('current-route')).toHaveTextContent('/');
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([input]) => String(input).includes('/admin/me/permissions'))).toBe(true));
+    expect(keycloakMocks.login).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument();
+  });
+
+  it('stops the login loop and explains a missing refresh token after a successful callback', async () => {
+    keycloakMocks.init.mockReset().mockResolvedValue(true);
+    keycloakMocks.updateToken.mockReset().mockRejectedValue(new Error('Unable to update token, no refresh token available.'));
+    setBrowserPath('/auth/callback#state=valid-state&code=valid-code');
+
+    renderBrowserApp();
+
+    expect(await screen.findByRole('heading', { name: 'Không thể làm mới phiên đăng nhập' })).toBeInTheDocument();
+    expect(screen.getByText(/không có refresh token nên không thể làm mới/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument();
+    expect(screen.getByTestId('current-route')).toHaveTextContent('/');
+    expect(keycloakMocks.login).not.toHaveBeenCalled();
+    expect(keycloakMocks.clearToken).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('restores /products through the real LoginRoute and callback route after tab state and cookies are lost', async () => {
     const loginPage = renderBrowserApp();
     await waitFor(() => expect(keycloakMocks.login).toHaveBeenCalledWith(expect.objectContaining({ redirectUri: `${window.location.origin}/auth/callback` })));

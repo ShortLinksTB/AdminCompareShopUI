@@ -74,6 +74,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   window.sessionStorage.clear();
+  window.localStorage.clear();
   document.cookie = 'compareshop-auth-return-to=; Path=/; Max-Age=0; SameSite=Lax';
   window.history.replaceState(window.history.state, '', '/');
 });

@@ -1,7 +1,7 @@
 import Keycloak from 'keycloak-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { adminRequest } from './api-client';
+import { adminRequest, MissingRefreshTokenError } from './api-client';
 import { clearPostLogout, consumePostLogout, consumeReturnPath, markPostLogout, safeReturnPath, storeReturnPath } from './auth-utils';
 import { fetchPermissions } from './auth-service';
 import { appConfig } from './app-config';
@@ -29,6 +29,7 @@ export type AuthContextValue = {
 
 const callbackUrl = `${window.location.origin}/auth/callback`;
 const silentSsoErrors = new Set(['login_required', 'interaction_required', 'consent_required', 'account_selection_required']);
+const callbackRetryKey = 'compareshop-auth-callback-retried';
 const keycloak = new Keycloak({
   url: appConfig.KEYCLOAK_URL,
   realm: appConfig.KEYCLOAK_REALM,
@@ -56,14 +57,17 @@ export function LoginPage({ returnTo: routeReturnTo }: { returnTo?: string } = {
   const [searchParams] = useSearchParams();
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const loginStarted = useRef(false);
   const beginLogin = useCallback(async () => {
-    if (starting) return;
+    if (loginStarted.current) return;
+    loginStarted.current = true;
     setStarting(true);
     setError(null);
     try {
       const returnTo = safeReturnPath(routeReturnTo || searchParams.get('returnTo') || requestedPath());
       await auth.login(returnTo);
     } catch {
+      loginStarted.current = false;
       setStarting(false);
       setError('Không thể kết nối với Keycloak. Vui lòng thử lại.');
     }
@@ -89,17 +93,19 @@ export function LoginPage({ returnTo: routeReturnTo }: { returnTo?: string } = {
 export function CallbackPage() {
   const auth = useAuth();
   const navigate = useNavigate();
-  const redirectToLogin = auth.status === 'anonymous' && auth.callbackError !== null && silentSsoErrors.has(auth.callbackError);
+  const retryAlreadyUsed = window.sessionStorage.getItem(callbackRetryKey) === '1';
+  const redirectToLogin = auth.status === 'anonymous' && auth.callbackError !== null && silentSsoErrors.has(auth.callbackError) && !retryAlreadyUsed;
   useEffect(() => {
     if (auth.status === 'authenticated') {
       const target = consumeReturnPath();
       navigate(target, { replace: true });
     } else if (redirectToLogin) {
+      window.sessionStorage.setItem(callbackRetryKey, '1');
       const target = consumeReturnPath();
       navigate(`/login?returnTo=${encodeURIComponent(target)}`, { replace: true });
     }
   }, [auth.status, navigate, redirectToLogin]);
-  if (auth.status === 'error' || (auth.status === 'anonymous' && !redirectToLogin)) return <main className="auth-canvas"><section className="auth-card"><Brand /><h1>Không thể hoàn tất đăng nhập</h1><p>Phiên đăng nhập chưa được xác nhận. Hãy thử lại để tiếp tục an toàn.</p><a className="auth-primary" href="/login">Thử đăng nhập lại</a></section></main>;
+  if (auth.status === 'error' || (auth.status === 'anonymous' && !redirectToLogin)) return <main className="auth-canvas"><section className="auth-card"><Brand /><h1>Không thể hoàn tất đăng nhập</h1><p>{auth.callbackError ? `Keycloak không thể hoàn tất phiên đăng nhập (${auth.callbackError}). Hãy đăng nhập lại hoặc đăng xuất khỏi phiên hiện tại.` : 'Phiên đăng nhập chưa được xác nhận. Hãy đăng nhập lại hoặc đăng xuất khỏi phiên hiện tại.'}</p><div className="auth-actions"><a className="auth-primary" href="/login" onClick={() => window.sessionStorage.removeItem(callbackRetryKey)}>Đăng nhập lại</a><button className="auth-secondary" type="button" onClick={() => void auth.logout()}>Đăng xuất</button></div></section></main>;
   return <AuthLoadingScreen message="Đang hoàn tất đăng nhập" />;
 }
 
@@ -114,8 +120,14 @@ export function ForbiddenPage() {
 }
 
 export function PermissionFailure() {
-  const { retryPermissions } = useAuth();
-  return <main className="auth-canvas"><section className="auth-card"><Brand /><h1>Không tải được quyền truy cập</h1><p>Không thể xác nhận quyền hiện tại. Các tính năng được bảo vệ đang tạm ẩn.</p><button className="auth-primary" onClick={retryPermissions}>Thử lại</button></section></main>;
+  const { retryPermissions, logout, error } = useAuth();
+  const missingRefreshToken = error?.includes('không có refresh token') === true;
+  return <main className="auth-canvas"><section className="auth-card"><Brand /><h1>{missingRefreshToken ? 'Không thể làm mới phiên đăng nhập' : 'Không tải được quyền truy cập'}</h1><p>{missingRefreshToken ? error : 'Không thể xác nhận quyền hiện tại. Các tính năng được bảo vệ đang tạm ẩn.'}</p><div className="auth-actions">{!missingRefreshToken && <button className="auth-primary" onClick={retryPermissions}>Thử lại</button>}<button className="auth-secondary" type="button" onClick={() => void logout()}>Đăng xuất</button></div></section></main>;
+}
+
+export function NoPermissionsPage() {
+  const { logout } = useAuth();
+  return <main className="auth-canvas"><section className="auth-card"><Brand /><h1>Chưa được cấp quyền truy cập</h1><p>Tài khoản đã đăng nhập thành công nhưng hiện chưa được cấp quyền sử dụng Admin Console. Hãy liên hệ quản trị viên hoặc đăng xuất.</p><div className="auth-actions"><button className="auth-secondary" type="button" onClick={() => void logout()}>Đăng xuất</button></div></section></main>;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -159,7 +171,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     initialization ??= keycloak.init({ onLoad: 'check-sso', pkceMethod: 'S256', checkLoginIframe: false, redirectUri: callbackUrl });
     const currentInitialization = initialization;
     currentInitialization.then((authenticated) => {
-      if (active) setStatus(authenticated ? 'authenticated' : 'anonymous');
+      if (active) {
+        if (authenticated) window.sessionStorage.removeItem(callbackRetryKey);
+        setStatus(authenticated ? 'authenticated' : 'anonymous');
+      }
     }).catch(() => {
       if (active) { setError('Keycloak initialization failed'); setStatus('error'); }
     }).finally(() => {
@@ -182,9 +197,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setPermissionState('ready');
     } catch (reason) {
       setPermissions([]);
-      setError(reason instanceof Error ? reason.message : 'Permission request failed');
+      setError(reason instanceof MissingRefreshTokenError
+        ? 'Phiên đăng nhập không có refresh token nên không thể làm mới. Hãy đăng xuất và báo quản trị viên kiểm tra cấu hình đăng nhập.'
+        : reason instanceof Error ? reason.message : 'Permission request failed');
       setPermissionState('error');
-      if (reason instanceof Error && (reason.message.includes('refresh') || reason.message.includes('token'))) {
+      if (reason instanceof Error && (reason.message.includes('refresh') || reason.message.includes('token')) && !(reason instanceof MissingRefreshTokenError)) {
         keycloak.clearToken();
         setStatus('anonymous');
       }

@@ -8,7 +8,7 @@ import { getCountries } from './countries/countries-api';
 const auth = vi.hoisted(() => ({
   status: 'authenticated' as 'authenticated' | 'anonymous' | 'logging-out',
   permissionState: 'ready' as 'ready' | 'loading',
-  permissions: [] as string[],
+  permissions: ['dashboard.read'] as string[],
   requestAdmin: vi.fn(),
   logout: vi.fn(),
   userName: 'Test Admin',
@@ -24,6 +24,7 @@ vi.mock('./auth', () => ({
   CallbackPage: () => null,
   ForbiddenPage: () => null,
   LoginPage: ({ returnTo }: { returnTo?: string }) => <div>Login page: {returnTo}</div>,
+  NoPermissionsPage: () => <div>No permissions page</div>,
   PermissionFailure: () => null,
 }));
 
@@ -74,7 +75,7 @@ function RouteProbe() {
 
 afterEach(() => {
   cleanup();
-  auth.permissions = [];
+  auth.permissions = ['dashboard.read'];
   auth.status = 'authenticated';
   auth.permissionState = 'ready';
   auth.requestAdmin.mockReset();
@@ -418,13 +419,11 @@ describe('mobile application navigation', () => {
     expect(screen.queryByRole('link', { name: /Banned items/ })).not.toBeInTheDocument();
   });
 
-  it('hides every permission-gated nav item when the account has no permissions', () => {
+  it('shows an access notice instead of the admin shell when the account has no permissions', () => {
+    auth.permissions = [];
     renderApp();
-    fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
-
-    for (const label of [/Products/, /Offers & Prices/, /Product Matching/, /Partner Shops/, /Users & Roles/, /Settings/]) {
-      expect(screen.queryByRole('link', { name: label })).not.toBeInTheDocument();
-    }
+    expect(screen.getByText('No permissions page')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open navigation' })).not.toBeInTheDocument();
   });
 
   it('shows only the nav items matching the account\'s granted permissions', () => {

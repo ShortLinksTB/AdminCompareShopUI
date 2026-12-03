@@ -3,6 +3,17 @@ import { appConfig } from './app-config';
 
 const apiBaseUrl = appConfig.API_BASE_URL.replace(/\/$/, '');
 
+export class MissingRefreshTokenError extends Error {
+  constructor() {
+    super('Keycloak session has no refresh token.');
+    this.name = 'MissingRefreshTokenError';
+  }
+}
+
+function isMissingRefreshTokenError(error: unknown): boolean {
+  return error instanceof Error && /no refresh token available/i.test(error.message);
+}
+
 export async function adminRequest(
   keycloak: Keycloak,
   path: string,
@@ -21,6 +32,7 @@ export async function adminRequest(
   try {
     await keycloak.updateToken(30);
   } catch (error) {
+    if (isMissingRefreshTokenError(error)) throw new MissingRefreshTokenError();
     onUnauthorized();
     throw error;
   }
