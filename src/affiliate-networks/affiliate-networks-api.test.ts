@@ -12,7 +12,7 @@ describe('affiliate networks API', () => {
     await expect(getCampaigns(admin, 'access trade')).resolves.toEqual([{ id: 'c1', name: 'Campaign A' }]);
     await expect(getAffiliateLinks(admin, 'access trade', { page: 2, pageSize: 10, campaignId: 'c1', status: 'failed', q: 'shoe' })).resolves.toMatchObject({ page: 2, totalItems: 14 });
     expect(admin).toHaveBeenNthCalledWith(1, '/admin/affiliate-networks', { signal: undefined });
-    expect(admin).toHaveBeenNthCalledWith(2, '/admin/affiliate-networks/access%20trade/campaigns?approval=approved', { signal: undefined });
+    expect(admin).toHaveBeenNthCalledWith(2, '/admin/affiliate-networks/access%20trade/campaigns?approval=successful', { signal: undefined });
     expect(String(vi.mocked(admin).mock.calls[2][0])).toContain('campaignId=c1');
     expect(String(vi.mocked(admin).mock.calls[2][0])).toContain('page=2');
   });

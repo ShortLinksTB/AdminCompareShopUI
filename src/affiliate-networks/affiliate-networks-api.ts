@@ -43,7 +43,7 @@ export async function getAffiliateNetworks(admin: AdminRequest, signal?: AbortSi
   return Array.isArray(result) ? result : result.items;
 }
 export async function getCampaigns(admin: AdminRequest, code: string, signal?: AbortSignal): Promise<Campaign[]> {
-  const result = await request<Campaign[] | { items: Campaign[] }>(admin, `${root(code)}/campaigns?approval=approved`, { signal });
+  const result = await request<Campaign[] | { items: Campaign[] }>(admin, `${root(code)}/campaigns?approval=successful`, { signal });
   return Array.isArray(result) ? result : result.items;
 }
 export const createAffiliateLinks = (admin: AdminRequest, code: string, input: CreateLinkInput) => request<CreateLinkResult[]>(admin, `${root(code)}/links`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
