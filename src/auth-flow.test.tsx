@@ -145,6 +145,22 @@ describe('application OIDC browser return flow', () => {
     expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument();
   });
 
+  it('stops the login loop and explains a missing refresh token after a successful callback', async () => {
+    keycloakMocks.init.mockReset().mockResolvedValue(true);
+    keycloakMocks.updateToken.mockReset().mockRejectedValue(new Error('Unable to update token, no refresh token available.'));
+    setBrowserPath('/auth/callback#state=valid-state&code=valid-code');
+
+    renderBrowserApp();
+
+    expect(await screen.findByRole('heading', { name: 'Không thể làm mới phiên đăng nhập' })).toBeInTheDocument();
+    expect(screen.getByText(/không có refresh token nên không thể làm mới/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument();
+    expect(screen.getByTestId('current-route')).toHaveTextContent('/');
+    expect(keycloakMocks.login).not.toHaveBeenCalled();
+    expect(keycloakMocks.clearToken).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('restores /products through the real LoginRoute and callback route after tab state and cookies are lost', async () => {
     const loginPage = renderBrowserApp();
     await waitFor(() => expect(keycloakMocks.login).toHaveBeenCalledWith(expect.objectContaining({ redirectUri: `${window.location.origin}/auth/callback` })));

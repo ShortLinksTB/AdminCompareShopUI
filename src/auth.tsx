@@ -1,7 +1,7 @@
 import Keycloak from 'keycloak-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { adminRequest } from './api-client';
+import { adminRequest, MissingRefreshTokenError } from './api-client';
 import { clearPostLogout, consumePostLogout, consumeReturnPath, markPostLogout, safeReturnPath, storeReturnPath } from './auth-utils';
 import { fetchPermissions } from './auth-service';
 import { appConfig } from './app-config';
@@ -120,8 +120,9 @@ export function ForbiddenPage() {
 }
 
 export function PermissionFailure() {
-  const { retryPermissions } = useAuth();
-  return <main className="auth-canvas"><section className="auth-card"><Brand /><h1>Không tải được quyền truy cập</h1><p>Không thể xác nhận quyền hiện tại. Các tính năng được bảo vệ đang tạm ẩn.</p><button className="auth-primary" onClick={retryPermissions}>Thử lại</button></section></main>;
+  const { retryPermissions, logout, error } = useAuth();
+  const missingRefreshToken = error?.includes('không có refresh token') === true;
+  return <main className="auth-canvas"><section className="auth-card"><Brand /><h1>{missingRefreshToken ? 'Không thể làm mới phiên đăng nhập' : 'Không tải được quyền truy cập'}</h1><p>{missingRefreshToken ? error : 'Không thể xác nhận quyền hiện tại. Các tính năng được bảo vệ đang tạm ẩn.'}</p><div className="auth-actions">{!missingRefreshToken && <button className="auth-primary" onClick={retryPermissions}>Thử lại</button>}<button className="auth-secondary" type="button" onClick={() => void logout()}>Đăng xuất</button></div></section></main>;
 }
 
 export function NoPermissionsPage() {
@@ -196,9 +197,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setPermissionState('ready');
     } catch (reason) {
       setPermissions([]);
-      setError(reason instanceof Error ? reason.message : 'Permission request failed');
+      setError(reason instanceof MissingRefreshTokenError
+        ? 'Phiên đăng nhập không có refresh token nên không thể làm mới. Hãy đăng xuất và báo quản trị viên kiểm tra cấu hình đăng nhập.'
+        : reason instanceof Error ? reason.message : 'Permission request failed');
       setPermissionState('error');
-      if (reason instanceof Error && (reason.message.includes('refresh') || reason.message.includes('token'))) {
+      if (reason instanceof Error && (reason.message.includes('refresh') || reason.message.includes('token')) && !(reason instanceof MissingRefreshTokenError)) {
         keycloak.clearToken();
         setStatus('anonymous');
       }
