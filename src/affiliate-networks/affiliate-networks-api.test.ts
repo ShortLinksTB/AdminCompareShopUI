@@ -29,8 +29,9 @@ describe('affiliate networks API', () => {
 
   it('requests CSV with active filters and returns the response blob', async () => {
     const csv = new Blob(['id,status']);
-    const admin: AdminRequest = vi.fn().mockResolvedValue(new Response(csv, { status: 200 }));
-    await expect(downloadAffiliateLinksCsv(admin, 'at', { from: '2026-12-01', status: 'failed' })).resolves.toBeInstanceOf(Blob);
+    const admin: AdminRequest = vi.fn().mockResolvedValue({ ok: true, status: 200, blob: async () => csv } as Response);
+    const result = await downloadAffiliateLinksCsv(admin, 'at', { from: '2026-12-01', status: 'failed' });
+    expect(result.size).toBe(csv.size);
     expect(String(vi.mocked(admin).mock.calls[0][0])).toContain('format=csv');
     expect(String(vi.mocked(admin).mock.calls[0][0])).toContain('from=2026-12-01');
   });
