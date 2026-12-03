@@ -84,6 +84,7 @@ afterEach(() => {
   vi.clearAllMocks();
   window.history.replaceState({}, '', '/');
   window.localStorage.removeItem('admin-studio-theme');
+  window.localStorage.removeItem('giatot-admin-feature-flags');
 });
 
 describe('mobile application navigation', () => {
@@ -104,18 +105,18 @@ describe('mobile application navigation', () => {
     renderApp('/feature-flags');
     expect(screen.getByRole('heading', { name: 'Feature Flags' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Feature flag modules' })).toBeInTheDocument();
-    expect(screen.getByText('15/15 features enabled')).toBeInTheDocument();
+    expect(screen.getByText('16/16 features enabled')).toBeInTheDocument();
     const products = screen.getByRole('switch', { name: 'Enable Products' });
     expect(products).toBeChecked();
     fireEvent.click(products);
     expect(products).not.toBeChecked();
-    expect(screen.getByText('14/15 features enabled')).toBeInTheDocument();
+    expect(screen.getByText('15/16 features enabled')).toBeInTheDocument();
     expect(JSON.parse(window.localStorage.getItem('giatot-admin-feature-flags') || '{}')).toMatchObject({ products: false });
     const enableAll = screen.getByRole('button', { name: 'Enable all' });
     expect(enableAll).toHaveClass('studio-button-secondary');
     fireEvent.click(enableAll);
     expect(products).toBeChecked();
-    expect(screen.getByText('15/15 features enabled')).toBeInTheDocument();
+    expect(screen.getByText('16/16 features enabled')).toBeInTheDocument();
   });
 
   it('opens a permission-filtered command palette with Ctrl+K and navigates to selected page', () => {
