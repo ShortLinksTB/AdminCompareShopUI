@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Button, Card, EmptyState, ErrorState, Loading, PageHeader, Pager, Select } from '../ui';
 import type { AdminRequest } from '../bannedItemsApi';
 import { AffiliateNetworksApiError, createAffiliateLinks, downloadAffiliateLinksCsv, getAffiliateLinks, getAffiliateNetworks, getCampaigns, type AffiliateLink, type AffiliateNetwork, type Campaign, type CreateLinkResult } from './affiliate-networks-api';
+import { AffiliateNetworkOverviewPage } from './AffiliateNetworkOverviewPage';
 import './affiliate-networks.css';
 
 const PAGE_SIZE = 10;
@@ -136,6 +137,7 @@ function AffiliateNetworkOverview({ code, networks, requestAdmin, userName }: { 
 
   return <div className="affiliate-networks-page affiliate-overview">
     <PageHeader eyebrow="DỮ LIỆU / AFFILIATE NETWORKS" title={network.name} description={`Mã network: ${network.code} · Đồng bộ lần cuối: ${dateTime(network.lastSyncedAtUtc)}`} actions={<><Link className="studio-button" to="/affiliate-networks">← Danh sách</Link><Button tone="primary" disabled={syncing} onClick={() => void syncNow()}>{syncing ? 'Đang gửi…' : '↻ Đồng bộ ngay'}</Button></>} />
+    <AffiliateNetworkOverviewPage requestAdmin={requestAdmin} code={code} showHeader={false} refreshKey={reload} />
     {!network.integrated && <div className="affiliate-network-banner is-error">Network này chưa được tích hợp.</div>}
     {notice && <div className="affiliate-network-banner" role="status">{notice}</div>}
     <section className="affiliate-overview-layout">

@@ -37,7 +37,7 @@ function SeriesChart({ points, granularity }: { points: OverviewPoint[]; granula
   </div>;
 }
 
-export function AffiliateNetworkOverviewPage({ requestAdmin, code }: { requestAdmin: (path: string, init?: RequestInit) => Promise<Response>; code: string }) {
+export function AffiliateNetworkOverviewPage({ requestAdmin, code, showHeader = true, refreshKey = 0 }: { requestAdmin: (path: string, init?: RequestInit) => Promise<Response>; code: string; showHeader?: boolean; refreshKey?: number }) {
   const [granularity, setGranularity] = useState<OverviewGranularity>('day');
   const [range, setRange] = useState(() => initialRange('day'));
   const [data, setData] = useState<AffiliateNetworkOverview | null>(null);
@@ -50,7 +50,7 @@ export function AffiliateNetworkOverviewPage({ requestAdmin, code }: { requestAd
     const controller = new AbortController(); setLoading(true); setError(null);
     getAffiliateNetworkOverview(requestAdmin, code, granularity, range.from, range.to, controller.signal).then(setData).catch(reason => { if (!(reason instanceof DOMException && reason.name === 'AbortError')) setError(reason); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [requestAdmin, code, granularity, range.from, range.to, reload]);
+  }, [requestAdmin, code, granularity, range.from, range.to, reload, refreshKey]);
   const lastSync = useMemo(() => data?.lastSyncedAtUtc ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: TZ }).format(new Date(data.lastSyncedAtUtc)) : 'Chưa đồng bộ', [data?.lastSyncedAtUtc]);
   const status = error instanceof AffiliateNetworkOverviewError && error.status === 403 ? 'Bạn không có quyền quản lý Affiliate Networks.' : error instanceof AffiliateNetworkOverviewError && error.status === 429 ? `Network giới hạn tốc độ${error.retryAfter ? ` · thử lại sau ${error.retryAfter}` : ''}. Dữ liệu đồng bộ gần nhất vẫn được giữ.` : error instanceof TypeError ? 'Không kết nối được dịch vụ. Dữ liệu đồng bộ gần nhất vẫn được giữ.' : error instanceof Error ? error.message : 'Đã xảy ra lỗi khi tải Overview.';
   const isEmpty = data && data.currentPeriod.linksCreated === 0 && data.currentPeriod.orders === 0 && data.currentPeriod.revenue === 0 && data.timeSeries.length === 0;
@@ -62,7 +62,7 @@ export function AffiliateNetworkOverviewPage({ requestAdmin, code }: { requestAd
     catch (reason) { setError(reason); }
     finally { setSyncing(false); }
   }, [code, requestAdmin, syncing]);
-  return <div className="affiliate-network-overview"><PageHeader eyebrow="DỮ LIỆU / AFFILIATE NETWORKS" title={code === 'accesstrade' ? 'AccessTrade' : code} description={`Network affiliate · Đồng bộ lần cuối: ${lastSync} (giờ Việt Nam)`} actions={<Button onClick={() => void sync()} disabled={loading || syncing}>{syncing ? '◌ Đang đồng bộ…' : '↻ Đồng bộ ngay'}</Button>} />
+  return <div className="affiliate-network-overview">{showHeader && <PageHeader eyebrow="DỮ LIỆU / AFFILIATE NETWORKS" title={code === 'accesstrade' ? 'AccessTrade' : code} description={`Network affiliate · Đồng bộ lần cuối: ${lastSync} (giờ Việt Nam)`} actions={<Button onClick={() => void sync()} disabled={loading || syncing}>{syncing ? '◌ Đang đồng bộ…' : '↻ Đồng bộ ngay'}</Button>} />}
     <div className="affiliate-overview-period-row"><div className="affiliate-overview-period" role="group" aria-label="Độ hạt thời gian">{(['day', 'month', 'year'] as const).map((value, index) => <button type="button" key={value} className={granularity === value ? 'selected' : ''} aria-pressed={granularity === value} onClick={() => setPeriod(value)}>{['Ngày', 'Tháng', 'Năm'][index]}</button>)}</div><label>Khoảng thời gian <span><input aria-label="Từ ngày" type="date" value={range.from} onChange={event => setRange(current => ({ ...current, from: event.target.value }))} /><span aria-hidden="true">–</span><input aria-label="Đến ngày" type="date" value={range.to} onChange={event => setRange(current => ({ ...current, to: event.target.value }))} /></span></label></div>
     {error !== null && <div className="affiliate-overview-alert" role="alert"><strong>{status}</strong><Button size="sm" onClick={() => setReload(value => value + 1)}>Thử lại</Button></div>}
     {loading ? <Card className="affiliate-overview-loading" role="status">Đang tải dữ liệu Overview…</Card> : data && <>
