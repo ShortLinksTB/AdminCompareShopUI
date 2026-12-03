@@ -93,19 +93,19 @@ export function LoginPage({ returnTo: routeReturnTo }: { returnTo?: string } = {
 export function CallbackPage() {
   const auth = useAuth();
   const navigate = useNavigate();
-  const retryAlreadyUsed = window.localStorage.getItem(callbackRetryKey) === '1';
+  const retryAlreadyUsed = window.sessionStorage.getItem(callbackRetryKey) === '1';
   const redirectToLogin = auth.status === 'anonymous' && auth.callbackError !== null && silentSsoErrors.has(auth.callbackError) && !retryAlreadyUsed;
   useEffect(() => {
     if (auth.status === 'authenticated') {
       const target = consumeReturnPath();
       navigate(target, { replace: true });
     } else if (redirectToLogin) {
-      window.localStorage.setItem(callbackRetryKey, '1');
+      window.sessionStorage.setItem(callbackRetryKey, '1');
       const target = consumeReturnPath();
       navigate(`/login?returnTo=${encodeURIComponent(target)}`, { replace: true });
     }
   }, [auth.status, navigate, redirectToLogin]);
-  if (auth.status === 'error' || (auth.status === 'anonymous' && !redirectToLogin)) return <main className="auth-canvas"><section className="auth-card"><Brand /><h1>Không thể hoàn tất đăng nhập</h1><p>{auth.callbackError ? `Keycloak không thể hoàn tất phiên đăng nhập (${auth.callbackError}). Hãy đăng nhập lại hoặc đăng xuất khỏi phiên hiện tại.` : 'Phiên đăng nhập chưa được xác nhận. Hãy đăng nhập lại hoặc đăng xuất khỏi phiên hiện tại.'}</p><div className="auth-actions"><a className="auth-primary" href="/login" onClick={() => window.localStorage.removeItem(callbackRetryKey)}>Đăng nhập lại</a><button className="auth-secondary" type="button" onClick={() => void auth.logout()}>Đăng xuất</button></div></section></main>;
+  if (auth.status === 'error' || (auth.status === 'anonymous' && !redirectToLogin)) return <main className="auth-canvas"><section className="auth-card"><Brand /><h1>Không thể hoàn tất đăng nhập</h1><p>{auth.callbackError ? `Keycloak không thể hoàn tất phiên đăng nhập (${auth.callbackError}). Hãy đăng nhập lại hoặc đăng xuất khỏi phiên hiện tại.` : 'Phiên đăng nhập chưa được xác nhận. Hãy đăng nhập lại hoặc đăng xuất khỏi phiên hiện tại.'}</p><div className="auth-actions"><a className="auth-primary" href="/login" onClick={() => window.sessionStorage.removeItem(callbackRetryKey)}>Đăng nhập lại</a><button className="auth-secondary" type="button" onClick={() => void auth.logout()}>Đăng xuất</button></div></section></main>;
   return <AuthLoadingScreen message="Đang hoàn tất đăng nhập" />;
 }
 
@@ -171,7 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const currentInitialization = initialization;
     currentInitialization.then((authenticated) => {
       if (active) {
-        if (authenticated) window.localStorage.removeItem(callbackRetryKey);
+        if (authenticated) window.sessionStorage.removeItem(callbackRetryKey);
         setStatus(authenticated ? 'authenticated' : 'anonymous');
       }
     }).catch(() => {

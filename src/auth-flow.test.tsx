@@ -105,11 +105,12 @@ describe('application OIDC browser return flow', () => {
 
   it('stops after one silent SSO callback retry and offers login and logout actions', async () => {
     keycloakMocks.init.mockReset().mockResolvedValue(false);
+    keycloakMocks.login.mockImplementation(async () => undefined);
     setBrowserPath('/auth/callback?error=login_required');
     const firstCallback = renderBrowserApp();
 
     await waitFor(() => expect(screen.getByTestId('current-route')).toHaveTextContent('/login?returnTo=%2F'));
-    expect(window.localStorage.getItem('compareshop-auth-callback-retried')).toBe('1');
+    expect(window.sessionStorage.getItem('compareshop-auth-callback-retried')).toBe('1');
     firstCallback.unmount();
 
     setBrowserPath('/auth/callback?error=login_required');
@@ -118,6 +119,15 @@ describe('application OIDC browser return flow', () => {
     expect(screen.getByText(/Keycloak không thể hoàn tất phiên đăng nhập \(login_required\)/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Đăng nhập lại' })).toHaveAttribute('href', '/login');
     expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument();
+    expect(keycloakMocks.login).toHaveBeenCalledOnce();
+
+    cleanup();
+    window.sessionStorage.clear();
+    keycloakMocks.login.mockClear();
+    setBrowserPath('/auth/callback?error=login_required');
+    renderBrowserApp();
+    await waitFor(() => expect(screen.getByTestId('current-route')).toHaveTextContent('/login?returnTo=%2F'));
+    expect(window.sessionStorage.getItem('compareshop-auth-callback-retried')).toBe('1');
     expect(keycloakMocks.login).toHaveBeenCalledOnce();
   });
 
