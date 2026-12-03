@@ -311,7 +311,7 @@ describe('Banned items routes', () => {
   it('does not grant compliance access without the compliance permissions from the backend', async () => {
     window.localStorage.setItem('giatot-admin-role', 'Super Admin');
     renderApp('/banned-items', []);
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Chưa được cấp quyền truy cập' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Banned items' })).toBeNull();
     expect(getBannedItems).not.toHaveBeenCalled();
     window.localStorage.removeItem('giatot-admin-role');

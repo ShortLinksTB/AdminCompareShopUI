@@ -124,6 +124,11 @@ export function PermissionFailure() {
   return <main className="auth-canvas"><section className="auth-card"><Brand /><h1>Không tải được quyền truy cập</h1><p>Không thể xác nhận quyền hiện tại. Các tính năng được bảo vệ đang tạm ẩn.</p><button className="auth-primary" onClick={retryPermissions}>Thử lại</button></section></main>;
 }
 
+export function NoPermissionsPage() {
+  const { logout } = useAuth();
+  return <main className="auth-canvas"><section className="auth-card"><Brand /><h1>Chưa được cấp quyền truy cập</h1><p>Tài khoản đã đăng nhập thành công nhưng hiện chưa được cấp quyền sử dụng Admin Console. Hãy liên hệ quản trị viên hoặc đăng xuất.</p><div className="auth-actions"><button className="auth-secondary" type="button" onClick={() => void logout()}>Đăng xuất</button></div></section></main>;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   // react-router's navigate identity is not stable across route changes.

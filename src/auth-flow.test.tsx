@@ -121,6 +121,20 @@ describe('application OIDC browser return flow', () => {
     expect(keycloakMocks.login).toHaveBeenCalledOnce();
   });
 
+  it('keeps a successful callback authenticated, loads empty permissions, and shows an access notice without relogin', async () => {
+    keycloakMocks.init.mockReset().mockResolvedValue(true);
+    setBrowserPath('/auth/callback#state=valid-state&code=valid-code');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ permissions: [] })));
+
+    renderBrowserApp();
+
+    expect(await screen.findByRole('heading', { name: 'Chưa được cấp quyền truy cập' })).toBeInTheDocument();
+    expect(screen.getByTestId('current-route')).toHaveTextContent('/');
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([input]) => String(input).includes('/admin/me/permissions'))).toBe(true));
+    expect(keycloakMocks.login).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Đăng xuất' })).toBeInTheDocument();
+  });
+
   it('restores /products through the real LoginRoute and callback route after tab state and cookies are lost', async () => {
     const loginPage = renderBrowserApp();
     await waitFor(() => expect(keycloakMocks.login).toHaveBeenCalledWith(expect.objectContaining({ redirectUri: `${window.location.origin}/auth/callback` })));
