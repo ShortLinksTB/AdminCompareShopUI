@@ -29,6 +29,7 @@ export type AuthContextValue = {
 
 const callbackUrl = `${window.location.origin}/auth/callback`;
 const silentSsoErrors = new Set(['login_required', 'interaction_required', 'consent_required', 'account_selection_required']);
+const callbackRetryKey = 'compareshop-auth-callback-retried';
 const keycloak = new Keycloak({
   url: appConfig.KEYCLOAK_URL,
   realm: appConfig.KEYCLOAK_REALM,
@@ -56,14 +57,17 @@ export function LoginPage({ returnTo: routeReturnTo }: { returnTo?: string } = {
   const [searchParams] = useSearchParams();
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const loginStarted = useRef(false);
   const beginLogin = useCallback(async () => {
-    if (starting) return;
+    if (loginStarted.current) return;
+    loginStarted.current = true;
     setStarting(true);
     setError(null);
     try {
       const returnTo = safeReturnPath(routeReturnTo || searchParams.get('returnTo') || requestedPath());
       await auth.login(returnTo);
     } catch {
+      loginStarted.current = false;
       setStarting(false);
       setError('Không thể kết nối với Keycloak. Vui lòng thử lại.');
     }
@@ -89,17 +93,19 @@ export function LoginPage({ returnTo: routeReturnTo }: { returnTo?: string } = {
 export function CallbackPage() {
   const auth = useAuth();
   const navigate = useNavigate();
-  const redirectToLogin = auth.status === 'anonymous' && auth.callbackError !== null && silentSsoErrors.has(auth.callbackError);
+  const retryAlreadyUsed = window.localStorage.getItem(callbackRetryKey) === '1';
+  const redirectToLogin = auth.status === 'anonymous' && auth.callbackError !== null && silentSsoErrors.has(auth.callbackError) && !retryAlreadyUsed;
   useEffect(() => {
     if (auth.status === 'authenticated') {
       const target = consumeReturnPath();
       navigate(target, { replace: true });
     } else if (redirectToLogin) {
+      window.localStorage.setItem(callbackRetryKey, '1');
       const target = consumeReturnPath();
       navigate(`/login?returnTo=${encodeURIComponent(target)}`, { replace: true });
     }
   }, [auth.status, navigate, redirectToLogin]);
-  if (auth.status === 'error' || (auth.status === 'anonymous' && !redirectToLogin)) return <main className="auth-canvas"><section className="auth-card"><Brand /><h1>Không thể hoàn tất đăng nhập</h1><p>Phiên đăng nhập chưa được xác nhận. Hãy thử lại để tiếp tục an toàn.</p><a className="auth-primary" href="/login">Thử đăng nhập lại</a></section></main>;
+  if (auth.status === 'error' || (auth.status === 'anonymous' && !redirectToLogin)) return <main className="auth-canvas"><section className="auth-card"><Brand /><h1>Không thể hoàn tất đăng nhập</h1><p>{auth.callbackError ? `Keycloak không thể hoàn tất phiên đăng nhập (${auth.callbackError}). Hãy đăng nhập lại hoặc đăng xuất khỏi phiên hiện tại.` : 'Phiên đăng nhập chưa được xác nhận. Hãy đăng nhập lại hoặc đăng xuất khỏi phiên hiện tại.'}</p><div className="auth-actions"><a className="auth-primary" href="/login" onClick={() => window.localStorage.removeItem(callbackRetryKey)}>Đăng nhập lại</a><button className="auth-secondary" type="button" onClick={() => void auth.logout()}>Đăng xuất</button></div></section></main>;
   return <AuthLoadingScreen message="Đang hoàn tất đăng nhập" />;
 }
 
@@ -159,7 +165,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     initialization ??= keycloak.init({ onLoad: 'check-sso', pkceMethod: 'S256', checkLoginIframe: false, redirectUri: callbackUrl });
     const currentInitialization = initialization;
     currentInitialization.then((authenticated) => {
-      if (active) setStatus(authenticated ? 'authenticated' : 'anonymous');
+      if (active) {
+        if (authenticated) window.localStorage.removeItem(callbackRetryKey);
+        setStatus(authenticated ? 'authenticated' : 'anonymous');
+      }
     }).catch(() => {
       if (active) { setError('Keycloak initialization failed'); setStatus('error'); }
     }).finally(() => {
