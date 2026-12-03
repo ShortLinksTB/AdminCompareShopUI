@@ -5,7 +5,7 @@ import { AffiliateNetworkOverviewPage } from './AffiliateNetworkOverviewPage';
 
 afterEach(cleanup);
 
-const payload = { currentPeriod: { linksCreated: 12, orders: 3, revenue: 245000 }, previousPeriod: { hasData: true, linksCreated: 10, orders: 2, revenue: 200000 }, timeSeries: [{ period: '2026-12-01', linksCreated: 12, revenue: 245000 }] };
+const payload = { networkCode: 'accesstrade', granularity: 'day', from: '2026-12-01', to: '2026-12-03', currency: 'VND', capabilities: ['overview'], totals: { linksCreated: 12, orders: 3, revenue: 245000 }, previousPeriod: { hasData: true, linksCreated: 10, orders: 2, revenue: 200000 }, series: [{ period: '2026-12-01', linksCreated: 12, orders: 3, revenue: 245000 }] };
 function response(value: unknown, status = 200, headers?: HeadersInit) { return new Response(JSON.stringify(value), { status, headers }); }
 describe('AffiliateNetworkOverviewPage', () => {
   it('renders all KPI comparisons and the time chart from the API', async () => {
@@ -19,13 +19,13 @@ describe('AffiliateNetworkOverviewPage', () => {
     expect(requestAdmin).toHaveBeenCalledWith(expect.stringContaining('/overview?granularity=day&'), expect.objectContaining({ signal: expect.any(AbortSignal) }));
   });
   it('requests new dates when granularity changes and reflects a period without prior data', async () => {
-    const requestAdmin = vi.fn().mockResolvedValue(response({ ...payload, previousPeriod: { hasData: false, linksCreated: 0, orders: 0, revenue: 0 } }));
+    const requestAdmin = vi.fn().mockImplementation(() => Promise.resolve(response({ ...payload, previousPeriod: { hasData: false, linksCreated: 0, orders: 0, revenue: 0 }, series: [] })));
     render(<AffiliateNetworkOverviewPage requestAdmin={requestAdmin} code="accesstrade" />);
     await screen.findAllByText(/Chưa có dữ liệu kỳ trước/);
     fireEvent.click(screen.getByRole('group', { name: 'Độ hạt thời gian' }).querySelectorAll('button')[1]);
     await waitFor(() => expect(requestAdmin).toHaveBeenLastCalledWith(expect.stringContaining('/overview?granularity=month&'), expect.anything()));
     expect(screen.getAllByText(/Chưa có dữ liệu kỳ trước/)).toHaveLength(3);
-    expect(screen.getByRole('list', { name: 'Link đã tạo và doanh thu theo tháng' })).toBeInTheDocument();
+    expect(screen.getByText('Chưa có dữ liệu trong khoảng thời gian này.')).toBeInTheDocument();
   });
   it('shows rate limit messaging with Retry-After and supports retry', async () => {
     const requestAdmin = vi.fn().mockResolvedValueOnce(response({ detail: 'Bị giới hạn.' }, 429, { 'Retry-After': '30' })).mockResolvedValueOnce(response(payload));
@@ -35,7 +35,7 @@ describe('AffiliateNetworkOverviewPage', () => {
     expect(await screen.findByRole('heading', { name: 'Link và doanh thu theo ngày' })).toBeInTheDocument();
   });
   it('shows empty state and sends sync request', async () => {
-    const requestAdmin = vi.fn().mockResolvedValue(response({ currentPeriod: { linksCreated: 0, orders: 0, revenue: 0 }, previousPeriod: { hasData: false, linksCreated: 0, orders: 0, revenue: 0 }, timeSeries: [] }));
+    const requestAdmin = vi.fn().mockResolvedValue(response({ ...payload, totals: { linksCreated: 0, orders: 0, revenue: 0 }, previousPeriod: { hasData: false, linksCreated: 0, orders: 0, revenue: 0 }, series: [] }));
     render(<AffiliateNetworkOverviewPage requestAdmin={requestAdmin} code="accesstrade" />);
     expect(await screen.findByText(/Chưa có dữ liệu để hiển thị/)).toBeInTheDocument();
     requestAdmin.mockResolvedValue(response({}));
@@ -56,10 +56,11 @@ describe('AffiliateNetworkOverviewPage', () => {
     expect(await screen.findAllByText(/Mới so với kỳ trước/)).toHaveLength(3);
   });
   it('updates the year range and marks declining values', async () => {
-    const requestAdmin = vi.fn().mockImplementation(() => Promise.resolve(response({ currentPeriod: { linksCreated: 4, orders: 1, revenue: 100 }, previousPeriod: { hasData: true, linksCreated: 8, orders: 2, revenue: 200 }, timeSeries: [{ period: '2026', linksCreated: 4, revenue: 100 }] })));
+    const requestAdmin = vi.fn().mockImplementation(() => Promise.resolve(response({ ...payload, totals: { linksCreated: 4, orders: 1, revenue: 100 }, previousPeriod: { hasData: true, linksCreated: 8, orders: 2, revenue: 200 }, series: [{ period: '2026', linksCreated: 4, orders: 1, revenue: 100 }] })));
     render(<AffiliateNetworkOverviewPage requestAdmin={requestAdmin} code="accesstrade" />);
     fireEvent.click(screen.getByRole('group', { name: 'Độ hạt thời gian' }).querySelectorAll('button')[2]);
     expect(await screen.findByRole('list', { name: 'Link đã tạo và doanh thu theo năm' })).toBeInTheDocument();
+    await waitFor(() => expect(requestAdmin).toHaveBeenLastCalledWith(expect.stringContaining('/overview?granularity=year&'), expect.anything()));
     expect(screen.getByLabelText('Từ ngày')).toHaveValue(`${new Date().getFullYear()}-01-01`);
     expect(screen.getAllByLabelText(/Giảm -50% so với kỳ trước/)).toHaveLength(3);
   });
