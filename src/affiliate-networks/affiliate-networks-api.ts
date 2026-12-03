@@ -38,7 +38,10 @@ async function request<T>(admin: AdminRequest, path: string, init?: RequestInit)
 }
 
 const root = (code: string) => `/${encodeURIComponent(code)}`;
-export const getAffiliateNetworks = (admin: AdminRequest, signal?: AbortSignal) => request<AffiliateNetwork[]>(admin, '', { signal });
+export async function getAffiliateNetworks(admin: AdminRequest, signal?: AbortSignal): Promise<AffiliateNetwork[]> {
+  const result = await request<AffiliateNetwork[] | { items: AffiliateNetwork[] }>(admin, '', { signal });
+  return Array.isArray(result) ? result : result.items;
+}
 export async function getCampaigns(admin: AdminRequest, code: string, signal?: AbortSignal): Promise<Campaign[]> {
   const result = await request<Campaign[] | { items: Campaign[] }>(admin, `${root(code)}/campaigns?approval=approved`, { signal });
   return Array.isArray(result) ? result : result.items;
