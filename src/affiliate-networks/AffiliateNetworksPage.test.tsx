@@ -31,7 +31,7 @@ describe('AffiliateNetworksPage', () => {
       if (path === '/admin/affiliate-networks') return Response.json([network]);
       if (path.endsWith('/campaigns?approval=successful')) return Response.json([{ id: 'c1', name: 'Campaign A' }]);
       if (path.includes('/links?')) return Response.json({ items: [], page: 1, pageSize: 10, totalItems: 0 });
-      if (path.includes('/overview?')) return Response.json({ currentPeriod: { linksCreated: 0, orders: 0, revenue: 0 }, previousPeriod: { hasData: false, linksCreated: 0, orders: 0, revenue: 0 }, timeSeries: [] });
+      if (path.includes('/overview?')) return Response.json({ networkCode: 'at', granularity: 'day', from: '2026-12-01', to: '2026-12-03', currency: 'VND', capabilities: [], totals: { linksCreated: 0, orders: 0, revenue: 0 }, previousPeriod: { hasData: false, linksCreated: 0, orders: 0, revenue: 0 }, series: [] });
       if (path.endsWith('/links') && init?.method === 'POST') return Response.json([{ destinationUrl: 'https://shop.example/1', shortUrl: 'https://at.example/1' }, { destinationUrl: 'https://shop.example/2', error: 'URL không hợp lệ' }]);
       return Response.json({});
     });
@@ -53,7 +53,7 @@ describe('AffiliateNetworksPage', () => {
       if (path === '/admin/affiliate-networks') return Response.json([network]);
       if (path.endsWith('/campaigns?approval=successful')) return Response.json([]);
       if (path.includes('/links?')) return Response.json({ items: [{ id: 'l1', createdAtUtc: '2026-12-01T00:00:00Z', campaignName: 'Campaign A', destinationUrl: 'https://shop.example', status: 'failed', error: 'Rejected' }], page: 1, pageSize: 10, totalItems: 1 });
-      if (path.includes('/overview?')) return Response.json({ currentPeriod: { linksCreated: 0, orders: 0, revenue: 0 }, previousPeriod: { hasData: false, linksCreated: 0, orders: 0, revenue: 0 }, timeSeries: [] });
+      if (path.includes('/overview?')) return Response.json({ networkCode: 'at', granularity: 'day', from: '2026-12-01', to: '2026-12-03', currency: 'VND', capabilities: [], totals: { linksCreated: 0, orders: 0, revenue: 0 }, previousPeriod: { hasData: false, linksCreated: 0, orders: 0, revenue: 0 }, series: [] });
       return Response.json({});
     });
     mount(requestAdmin, '/affiliate-networks/at');
@@ -68,12 +68,13 @@ describe('AffiliateNetworksPage', () => {
       if (path === '/admin/affiliate-networks') return Response.json([network]);
       if (path.endsWith('/campaigns?approval=successful')) return Response.json([{ id: 'c1', name: 'Campaign A' }]);
       if (path.includes('/links?')) return Response.json({ items: [], page: 1, pageSize: 10, totalItems: 0 });
-      if (path.includes('/overview?')) return Response.json({ currentPeriod: { linksCreated: 1, orders: 0, revenue: 0 }, previousPeriod: { hasData: false, linksCreated: 0, orders: 0, revenue: 0 }, timeSeries: [{ period: '2026-12-01', linksCreated: 1, revenue: 0 }] });
+      if (path.includes('/overview?')) return Response.json({ networkCode: 'at', granularity: 'day', from: '2026-12-01', to: '2026-12-03', currency: 'VND', capabilities: [], totals: { linksCreated: 1, orders: 0, revenue: 0 }, previousPeriod: { hasData: false, linksCreated: 0, orders: 0, revenue: 0 }, series: [{ period: '2026-12-01', linksCreated: 1, orders: 0, revenue: 0 }] });
       return Response.json({});
     });
     mount(requestAdmin, '/affiliate-networks/at');
 
     expect(await screen.findByRole('heading', { name: 'Link và doanh thu theo ngày' })).toBeTruthy();
+    expect(requestAdmin).toHaveBeenCalledWith('/admin/affiliate-networks/at/campaigns?approval=successful', expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(screen.getByRole('heading', { name: 'Tạo affiliate link' })).toBeTruthy();
     expect(screen.getByLabelText('Chiến dịch tạo link').textContent).toContain('Campaign A');
     expect(screen.getByRole('heading', { name: 'Lịch sử affiliate link' })).toBeTruthy();
