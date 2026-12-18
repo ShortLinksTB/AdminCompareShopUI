@@ -101,12 +101,12 @@ describe('Files API', () => {
 
   it('builds the root public Files route from versioned API bases and encoded ids', () => {
     const guid = '6f9619ff-8b86-d011-b42d-00cf4fc964ff';
-    expect(publicFileUrl(guid, 'https://api-compareshop-dev.giamha.online/api/v1')).toBe(`https://api-compareshop-dev.giamha.online/files/${guid}`);
+    expect(publicFileUrl(guid, 'https://api-compareshop-dev.devivu.fun/api/v1')).toBe(`https://api-compareshop-dev.devivu.fun/files/${guid}`);
     expect(publicFileUrl('id/1', 'https://api.example.com/api/v1/')).toBe('https://api.example.com/files/id%2F1');
   });
 
   it('resolves relative public file URLs against the API origin while preserving external URLs', () => {
-    expect(resolvePublicFileUrl('/files/internal-1')).toBe('https://api-compareshop-dev.giamha.online/files/internal-1');
+    expect(resolvePublicFileUrl('/files/internal-1')).toBe('https://api-compareshop-dev.devivu.fun/files/internal-1');
     expect(resolvePublicFileUrl('https://cdn.example/image.jpg')).toBe('https://cdn.example/image.jpg');
   });
 });

@@ -89,7 +89,7 @@ describe('AdminCompareShopProductImages', () => {
     ] })));
     setup(request);
     await screen.findByRole('listitem', { name: /Internal image/ });
-    expect(screen.getByRole('listitem', { name: /Internal image/ }).querySelector('img')).toHaveAttribute('src', 'https://api-compareshop-dev.giamha.online/files/internal-id');
+    expect(screen.getByRole('listitem', { name: /Internal image/ }).querySelector('img')).toHaveAttribute('src', 'https://api-compareshop-dev.devivu.fun/files/internal-id');
     fireEvent.click(screen.getByRole('listitem', { name: /External image/ }));
     expect(await screen.findByText('Ảnh gốc khả dụng · chưa có thông tin kích thước')).toBeInTheDocument();
     expect(screen.getByAltText('External image')).toHaveAttribute('src', 'https://cdn.test/external.jpg');
