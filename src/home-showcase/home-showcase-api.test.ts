@@ -14,7 +14,7 @@ describe('home showcase API contract', () => {
       interestedComputers: [{ id: 9, slug: 'fallback-product', name: 'Fallback product', imageUrl: '/image.png', brand: 'Brand', categoryName: 'Computers', categorySlug: 'computers', isVisible: true }],
     });
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(fetchMock).toHaveBeenCalledWith('https://api-compareshop-dev.giamha.online/api/v1/home/showcase', { signal: undefined });
+    expect(fetchMock).toHaveBeenCalledWith('https://api-compareshop-dev.devivu.fun/api/v1/home/showcase', { signal: undefined });
     vi.unstubAllGlobals();
   });
 

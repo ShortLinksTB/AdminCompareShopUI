@@ -243,7 +243,7 @@ export function HomeShowcasePage({ requestAdmin, permissions }: { requestAdmin: 
     setOpeningPreview(true); setError('');
     try {
       const token = await issueHomeShowcasePreviewToken(requestAdmin);
-      const baseUrl = import.meta.env.VITE_STOREFRONT_URL || 'https://compareshop-dev.giamha.online';
+      const baseUrl = import.meta.env.VITE_STOREFRONT_URL || 'https://compareshop-dev.devivu.fun';
       const url = new URL(baseUrl);
       url.hash = new URLSearchParams({ homeShowcasePreview: token }).toString();
       previewWindow.location.replace(url.toString());

@@ -197,7 +197,7 @@ describe('Home Showcase editor', () => {
     expect(window.open).toHaveBeenCalledWith('about:blank', '_blank');
     expect(previewWindow.opener).toBeNull();
     const url = new URL(replace.mock.calls[0][0]);
-    expect(url.origin).toBe('https://compareshop-dev.giamha.online');
+    expect(url.origin).toBe('https://compareshop-dev.devivu.fun');
     expect(url.search).toBe('');
     expect(url.hash).toBe('#homeShowcasePreview=preview-secret');
   });
