@@ -8,6 +8,7 @@ export default defineConfig({
     include: ['src/App.test.tsx'],
     coverage: {
       include: ['src/App.tsx'],
+      thresholds: { lines: 80 },
       reporter: ['text', 'json'],
     },
   },
