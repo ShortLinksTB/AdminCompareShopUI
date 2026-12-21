@@ -4,6 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import { BrowserRouter, MemoryRouter, useLocation } from 'react-router-dom';
 import { App } from './App';
 import { getCountries } from './countries/countries-api';
+import { getComplaints } from './complaints/complaints-api';
 
 const auth = vi.hoisted(() => ({
   status: 'authenticated' as 'authenticated' | 'anonymous' | 'logging-out',
@@ -39,6 +40,10 @@ vi.mock('./countries/countries-api', async () => ({
   ...(await vi.importActual<typeof import('./countries/countries-api')>('./countries/countries-api')),
   getCountries: vi.fn().mockResolvedValue([]),
 }));
+vi.mock('./complaints/complaints-api', async () => ({
+  ...(await vi.importActual<typeof import('./complaints/complaints-api')>('./complaints/complaints-api')),
+  getComplaints: vi.fn().mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0 }),
+}));
 
 function renderApp(initialEntry = '/') {
   return render(<MemoryRouter initialEntries={[initialEntry]}><App /></MemoryRouter>);
@@ -68,6 +73,23 @@ describe('Countries route', () => {
   });
 });
 
+describe('Complaints routes', () => {
+  it('shows the content navigation and loads the actual /complaints route for complaints.manage', async () => {
+    auth.permissions = ['complaints.manage'];
+    renderApp('/complaints');
+    expect(screen.getByRole('link', { name: /Khiếu nại/ })).toHaveAttribute('href', '/complaints');
+    expect(await screen.findByRole('heading', { name: 'Quản lý khiếu nại' })).toBeInTheDocument();
+    expect(document.querySelector('.admin-breadcrumb')).toHaveTextContent('Khiếu nại');
+  });
+  it('hides the navigation and denies direct complaint routes without the permission', () => {
+    auth.permissions = ['dashboard.read'];
+    renderApp('/complaints/c1');
+    expect(screen.queryByRole('link', { name: 'Khiếu nại' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Chi tiết khiếu nại' })).not.toBeInTheDocument();
+    expect(getComplaints).not.toHaveBeenCalled();
+  });
+});
+
 function RouteProbe() {
   const location = useLocation();
   return <output data-testid="current-route">{location.pathname}{location.search}</output>;
@@ -80,6 +102,7 @@ afterEach(() => {
   auth.permissionState = 'ready';
   auth.requestAdmin.mockReset();
   vi.mocked(getCountries).mockResolvedValue([]);
+  vi.mocked(getComplaints).mockResolvedValue({ items: [], page: 1, pageSize: 20, totalCount: 0 });
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   window.history.replaceState({}, '', '/');
