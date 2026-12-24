@@ -10,6 +10,14 @@ describe('settings API', () => {
     expect(request).toHaveBeenCalledWith('/admin/settings', { signal: undefined }, { redirectOnForbidden: false });
   });
 
+  it('loads the footer email from the key/value settings response returned by the API', async () => {
+    const request = vi.fn<AdminRequest>().mockResolvedValue(Response.json([
+      { key: 'footer_contact_email', value: 'qc-footer@example.com' },
+      { key: 'offers_display_count', value: '8' },
+    ]));
+    await expect(getFooterContactEmail(request)).resolves.toBe('qc-footer@example.com');
+  });
+
   it('maps permission and generic load failures', async () => {
     const request = vi.fn<AdminRequest>().mockResolvedValueOnce(new Response(null, { status: 403 })).mockResolvedValueOnce(new Response(null, { status: 500 }));
     await expect(getFooterContactEmail(request)).rejects.toMatchObject<Partial<SettingsApiError>>({ status: 403 });
