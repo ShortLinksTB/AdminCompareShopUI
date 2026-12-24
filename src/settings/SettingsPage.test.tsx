@@ -46,7 +46,7 @@ describe('SettingsPage', () => {
 
   it('loads and saves only footer_contact_email', async () => {
     const requestAdmin = vi.fn<AdminRequest>()
-      .mockResolvedValueOnce(Response.json({ footer_contact_email: 'old@example.com' }))
+      .mockResolvedValueOnce(Response.json([{ key: 'footer_contact_email', value: 'old@example.com' }]))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
     render(<SettingsPage requestAdmin={requestAdmin} />);
     const input = await screen.findByRole('textbox', { name: 'Email liên hệ ở footer' });

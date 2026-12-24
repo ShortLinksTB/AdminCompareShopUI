@@ -92,7 +92,7 @@ describe('SyncJobsPage', () => {
     expect(dialog).toContainElement(retryAlert);
     expect(retryAlert).toBeVisible();
     expect(screen.getByRole('dialog', { name: /Log đồng bộ/ })).toBe(dialog);
-    expect(screen.getByRole('row', { name: /QC-SL1815 Shop A/ })).toBeInTheDocument();
+    expect(await screen.findByRole('row', { name: /QC-SL1815 Shop A/ })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry job này' }));
     expect(await screen.findByText(/Đã xếp lịch retry/)).toBeInTheDocument();
