@@ -204,7 +204,7 @@ describe('mobile application navigation', () => {
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'General' })).toBeInTheDocument();
     expect(document.querySelector('.admin-breadcrumb')).toHaveTextContent('SoGia Admin / Settings');
-    expect(auth.requestAdmin).not.toHaveBeenCalled();
+    expect(auth.requestAdmin).toHaveBeenCalledWith('/admin/settings', expect.objectContaining({ signal: expect.any(AbortSignal) }), { redirectOnForbidden: false });
   });
 
   it('loads Files on the existing /files route for users with files.read', async () => {

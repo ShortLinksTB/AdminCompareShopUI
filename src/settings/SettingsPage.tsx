@@ -1,5 +1,7 @@
-import { useState } from 'react';
-import { Button, Card, PageHeader, Select, Switch } from '../ui';
+import { useEffect, useState } from 'react';
+import { Button, Card, Input, PageHeader, Select, Switch } from '../ui';
+import type { AdminRequest } from '../users/users-api';
+import { getFooterContactEmail, SettingsApiError, updateFooterContactEmail } from './settings-api';
 
 const initialQualitySettings = {
   outlierDetection: true,
@@ -13,8 +15,40 @@ const qualityControls = [
   { key: 'notifyFailedSync', label: 'Notify failed sync', description: 'Gửi cảnh báo cho Super Admin.' },
 ] as const;
 
-export function SettingsPage() {
+export function SettingsPage({ requestAdmin }: { requestAdmin: AdminRequest }) {
   const [qualitySettings, setQualitySettings] = useState(initialQualitySettings);
+  const [email, setEmail] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void getFooterContactEmail(requestAdmin, controller.signal)
+      .then(value => setEmail(value))
+      .catch(reason => {
+        if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Không tải được cài đặt.');
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [requestAdmin]);
+
+  const saveEmail = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSaving(true);
+    setError(null);
+    setSaved(false);
+    try {
+      await updateFooterContactEmail(requestAdmin, email.trim());
+      setEmail(current => current.trim());
+      setSaved(true);
+    } catch (reason) {
+      setError(reason instanceof SettingsApiError ? reason.message : 'Không lưu được cài đặt. Vui lòng thử lại.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const updateQualitySetting = (key: keyof typeof initialQualitySettings, checked: boolean) => {
     setQualitySettings(current => ({ ...current, [key]: checked }));
@@ -56,6 +90,19 @@ export function SettingsPage() {
             <Switch label={label} checked={qualitySettings[key]} onChange={checked => updateQualitySetting(key, checked)} />
           </div>)}
         </div>
+      </Card>
+      <Card className="studio-card-content" aria-labelledby="settings-footer-title">
+        <h2 id="settings-footer-title">Footer website</h2>
+        <form className="studio-form-stack" onSubmit={saveEmail}>
+          <label className="studio-form-field" htmlFor="footer-contact-email">Email liên hệ ở footer
+            <Input id="footer-contact-email" type="email" value={email} onChange={event => { setEmail(event.target.value); setSaved(false); }} disabled={loading || saving} aria-describedby="footer-contact-help" />
+          </label>
+          <small id="footer-contact-help">Hiện ở chân trang website SoGia. Để trống để dùng email mặc định.</small>
+          {loading && <p role="status">Đang tải email cài đặt…</p>}
+          {error && <p role="alert">{error}</p>}
+          {saved && <p role="status">Đã lưu email liên hệ.</p>}
+          <Button tone="primary" type="submit" disabled={loading || saving}>{saving ? 'Đang lưu…' : 'Lưu'}</Button>
+        </form>
       </Card>
     </div>
   </>;

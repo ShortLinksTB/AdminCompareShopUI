@@ -144,6 +144,7 @@ export function RowMenu({ children, open, onOpenChange, label = 'Thao tác' }: {
 }
 export function SearchField({ label, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string }) { return <label className="studio-search-field"><span aria-hidden="true">⌕</span><input {...props} aria-label={props['aria-label'] ?? label} /></label>; }
 export function Select({ className = '', size = 'md', ...props }: Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> & { size?: 'sm' | 'md' }) { return <select {...props} className={['studio-select', `studio-select-${size}`, className].filter(Boolean).join(' ')} />; }
+export function Input({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) { return <input {...props} className={['studio-input', className].filter(Boolean).join(' ')} />; }
 function FocusLayer({ children, onClose, label, className, role = 'dialog', portalToBody = false, captureEscape = false, deferFocusRestore = false }: { children: ReactNode; onClose: () => void; label: string; className: string; role?: 'dialog' | 'alertdialog'; portalToBody?: boolean; captureEscape?: boolean; deferFocusRestore?: boolean }) {
   const root = useRef<HTMLDivElement>(null); const previous = useRef<HTMLElement | null>(null);
   const layerId = useRef(Symbol(label));
