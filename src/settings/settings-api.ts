@@ -18,7 +18,6 @@ function readFooterContactEmail(settings: unknown): string {
   }
   return '';
 }
-
 export async function getFooterContactEmail(requestAdmin: AdminRequest, signal?: AbortSignal): Promise<string> {
   const response = await requestAdmin('/admin/settings', { signal }, { redirectOnForbidden: false });
   if (!response.ok) throw new SettingsApiError(response.status === 401 || response.status === 403
