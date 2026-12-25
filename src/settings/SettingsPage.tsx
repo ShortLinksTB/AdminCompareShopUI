@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Button, Card, Input, PageHeader, Select, Switch } from '../ui';
 import type { AdminRequest } from '../users/users-api';
-import { getFooterContactEmail, SettingsApiError, updateFooterContactEmail } from './settings-api';
+import {
+  emptyFooterSocialLinks, footerSocialFields, getFooterSettings, SettingsApiError,
+  updateFooterContactEmail, updateFooterSocialLinks, validateFooterSocialLinks,
+} from './settings-api';
+import type { FooterSocialKey, FooterSocialLinks } from './settings-api';
 
 const initialQualitySettings = {
   outlierDetection: true,
@@ -18,17 +22,22 @@ const qualityControls = [
 export function SettingsPage({ requestAdmin }: { requestAdmin: AdminRequest }) {
   const [qualitySettings, setQualitySettings] = useState(initialQualitySettings);
   const [email, setEmail] = useState('');
+  const [social, setSocial] = useState<FooterSocialLinks>(emptyFooterSocialLinks);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [savingEmail, setSavingEmail] = useState(false);
+  const [savingSocial, setSavingSocial] = useState(false);
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [socialError, setSocialError] = useState<string | null>(null);
+  const [socialFieldErrors, setSocialFieldErrors] = useState<Partial<Record<FooterSocialKey, string>>>({});
+  const [emailSaved, setEmailSaved] = useState(false);
+  const [socialSaved, setSocialSaved] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
-    void getFooterContactEmail(requestAdmin, controller.signal)
-      .then(value => setEmail(value))
+    void getFooterSettings(requestAdmin, controller.signal)
+      .then(value => { setEmail(value.email); setSocial(value.social); })
       .catch(reason => {
-        if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Không tải được cài đặt.');
+        if (!controller.signal.aborted) setEmailError(reason instanceof Error ? reason.message : 'Không tải được cài đặt.');
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
@@ -36,17 +45,36 @@ export function SettingsPage({ requestAdmin }: { requestAdmin: AdminRequest }) {
 
   const saveEmail = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setSaving(true);
-    setError(null);
-    setSaved(false);
+    setSavingEmail(true);
+    setEmailError(null);
+    setEmailSaved(false);
     try {
       await updateFooterContactEmail(requestAdmin, email.trim());
       setEmail(current => current.trim());
-      setSaved(true);
+      setEmailSaved(true);
     } catch (reason) {
-      setError(reason instanceof SettingsApiError ? reason.message : 'Không lưu được cài đặt. Vui lòng thử lại.');
+      setEmailError(reason instanceof SettingsApiError ? reason.message : 'Không lưu được cài đặt. Vui lòng thử lại.');
     } finally {
-      setSaving(false);
+      setSavingEmail(false);
+    }
+  };
+
+  const saveSocial = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const validation = validateFooterSocialLinks(social);
+    setSocialFieldErrors(validation);
+    setSocialError(null);
+    setSocialSaved(false);
+    if (Object.keys(validation).length) return;
+    setSavingSocial(true);
+    try {
+      await updateFooterSocialLinks(requestAdmin, social);
+      setSocial(current => Object.fromEntries(Object.entries(current).map(([key, value]) => [key, value.trim()])) as FooterSocialLinks);
+      setSocialSaved(true);
+    } catch (reason) {
+      setSocialError(reason instanceof SettingsApiError ? reason.message : 'Không lưu được cài đặt. Vui lòng thử lại.');
+    } finally {
+      setSavingSocial(false);
     }
   };
 
@@ -95,13 +123,33 @@ export function SettingsPage({ requestAdmin }: { requestAdmin: AdminRequest }) {
         <h2 id="settings-footer-title">Footer website</h2>
         <form className="studio-form-stack" onSubmit={saveEmail}>
           <label className="studio-form-field" htmlFor="footer-contact-email">Email liên hệ ở footer
-            <Input id="footer-contact-email" type="email" value={email} onChange={event => { setEmail(event.target.value); setSaved(false); }} disabled={loading || saving} aria-describedby="footer-contact-help" />
+            <Input id="footer-contact-email" type="email" value={email} onChange={event => { setEmail(event.target.value); setEmailSaved(false); }} disabled={loading || savingEmail || savingSocial} aria-describedby="footer-contact-help" />
           </label>
           <small id="footer-contact-help">Hiện ở chân trang website SoGia. Để trống để dùng email mặc định.</small>
-          {loading && <p role="status">Đang tải email cài đặt…</p>}
-          {error && <p role="alert">{error}</p>}
-          {saved && <p role="status">Đã lưu email liên hệ.</p>}
-          <Button tone="primary" type="submit" disabled={loading || saving}>{saving ? 'Đang lưu…' : 'Lưu'}</Button>
+          {loading && <p role="status">Đang tải cài đặt footer…</p>}
+          {emailError && <p role="alert">{emailError}</p>}
+          {emailSaved && <p role="status">Đã lưu email liên hệ.</p>}
+          <Button tone="primary" type="submit" disabled={loading || savingEmail || savingSocial}>{savingEmail ? 'Đang lưu…' : 'Lưu email'}</Button>
+        </form>
+        <form className="studio-form-stack" onSubmit={saveSocial} aria-label="Liên kết mạng xã hội footer">
+          {footerSocialFields.map(({ key, label }) => {
+            const errorId = `${key}-error`;
+            return <label className="studio-form-field" htmlFor={key} key={key}>{label}
+              <Input id={key} type="url" inputMode="url" placeholder="https://" value={social[key]}
+                onChange={event => {
+                  setSocial(current => ({ ...current, [key]: event.target.value }));
+                  setSocialFieldErrors(current => ({ ...current, [key]: undefined }));
+                  setSocialError(null);
+                  setSocialSaved(false);
+                }} disabled={loading || savingEmail || savingSocial}
+                aria-invalid={Boolean(socialFieldErrors[key])} aria-describedby={socialFieldErrors[key] ? errorId : 'footer-social-help'} />
+              {socialFieldErrors[key] && <small id={errorId} role="alert">{socialFieldErrors[key]}</small>}
+            </label>;
+          })}
+          <small id="footer-social-help">Hiện ở chân trang website SoGia. Để trống thì không hiện biểu tượng. Phải bắt đầu bằng https://.</small>
+          {socialError && <p role="alert">{socialError}</p>}
+          {socialSaved && <p role="status">Đã lưu liên kết mạng xã hội.</p>}
+          <Button tone="primary" type="submit" disabled={loading || savingEmail || savingSocial}>{savingSocial ? 'Đang lưu…' : 'Lưu liên kết mạng xã hội'}</Button>
         </form>
       </Card>
     </div>
